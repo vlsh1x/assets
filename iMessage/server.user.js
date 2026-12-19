@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iMessage Dark — Assets, Ringtone, Favicon & Utilities for MAX
 // @namespace    https://github.com/vlsh1x/assets
-// @version      8.0
+// @version      8.1
 // @description  Apple iMessage Liquid Glass suite for web.max.ru: wallpaper, custom call ringtone with fade, favicon & tab title, link favicons, code blocks with copy button
 // @author       vlsh1x
 // @match        *://web.max.ru/*
@@ -165,6 +165,9 @@
     /* ======================================================================
        WALLPAPER
        ====================================================================== */
+    // Хосты для обоев: .background выпилен из нового DOM MAX — пробуем по порядку
+    const WALLPAPER_HOSTS = ['.background', '.history.svelte-3850xr', '.openedChat.svelte-1prjz03', 'main'];
+
     function applyWallpaper() {
         if (!wallpaperBlobUrl) return;
         const root = document.documentElement;
@@ -172,7 +175,11 @@
             root.style.setProperty('--custom-wallpaper', `url("${wallpaperBlobUrl}")`, 'important');
         }
 
-        const bg = document.querySelector('.background');
+        let bg = null;
+        for (const sel of WALLPAPER_HOSTS) {
+            bg = document.querySelector(sel);
+            if (bg) break;
+        }
         if (!bg) return;
 
         if (!wallpaperImg || !bg.contains(wallpaperImg)) {
@@ -183,11 +190,14 @@
                 wallpaperImg.alt = '';
                 wallpaperImg.setAttribute('aria-hidden', 'true');
                 wallpaperImg.draggable = false;
+                // absolute внутри хоста: .history имеет position:relative и overflow:hidden,
+                // fixed при отсутствии .background перекрыл бы сайдбар
+                const isAppLayer = bg.classList.contains('background');
                 Object.assign(wallpaperImg.style, {
-                    position: 'fixed',
+                    position: isAppLayer ? 'fixed' : 'absolute',
                     inset: '0',
-                    width: '100vw',
-                    height: '100vh',
+                    width: '100%',
+                    height: '100%',
                     objectFit: 'cover',
                     zIndex: '0',
                     pointerEvents: 'none'
