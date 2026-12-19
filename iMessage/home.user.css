@@ -1,14 +1,17 @@
 /* ==UserStyle==
 @name           iMessage Dark — Apple Liquid Glass Pro for MAX
 @namespace      https://github.com/vlsh1x/assets
-@version        5.0.0
-@description    iOS / macOS Liquid Glass theme for web.max.ru — glass surfaces, iMessage bubbles, dark scrollbars, accessibility
+@version        6.0.0
+@description    iOS / macOS Liquid Glass theme for web.max.ru — rebuilt on real MAX DOM (v6): bubble capsules, reply quotes, pinbar, system capsules, glass menus
 @author         vlsh1x
 @updateURL      https://raw.githubusercontent.com/vlsh1x/assets/main/iMessage/home.user.css
 ==/UserStyle== */
 
 @-moz-document domain("web.max.ru"), domain("max.ru") {
 
+    /* ======================================================================
+       0. DESIGN TOKENS (все переменные проверены по дампу CSS MAX)
+       ====================================================================== */
     :root, body, .app, [data-theme], [data-color-theme] {
         --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Inter", system-ui, sans-serif !important;
         --font-family-headers: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Inter", system-ui, sans-serif !important;
@@ -92,6 +95,14 @@
         --chat-background-background-step-1: transparent !important;
         --chat-background-background-step-2: transparent !important;
 
+        /* Кастомный скроллбар MAX (Cropped) — делаем белым и всегда заметным */
+        --float-scroll-bar: rgba(255, 255, 255, 0.28) !important;
+        --states-float-scroll-bar-hover: rgba(255, 255, 255, 0.45) !important;
+
+        /* Затемнение фона под модалками/шитами */
+        --background-overlay: rgba(0, 0, 0, 0.45) !important;
+        --background-overlay-hard: rgba(0, 0, 0, 0.6) !important;
+
         --apple-spring: cubic-bezier(0.22, 1, 0.36, 1);
         --apple-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
@@ -99,8 +110,6 @@
     * {
         -webkit-font-smoothing: antialiased !important;
         -moz-osx-font-smoothing: grayscale !important;
-        scrollbar-width: thin !important;
-        scrollbar-color: rgba(255, 255, 255, 0.12) transparent !important;
     }
 
     ::selection {
@@ -122,9 +131,7 @@
     .main.svelte-a5rf23,
     .openedChat.svelte-1prjz03,
     .history.svelte-3850xr,
-    .background,
-    .background.svelte-a5rf23,
-    .background.svelte-1afbb1c {
+    .history--withBottomMargin.svelte-3850xr {
         background: transparent !important;
         background-color: transparent !important;
         border: none !important;
@@ -138,8 +145,14 @@
         opacity: 0 !important;
     }
 
+    /* Обои скрипта (max-custom-wp-img) не должны перехватывать клики */
+    #max-custom-wp-img {
+        z-index: 0 !important;
+        pointer-events: none !important;
+    }
+
     /* ======================================================================
-       2. LIQUID GLASS SIDEBARS & HEADERS
+       2. LIQUID GLASS SIDEBARS, TOPBAR & PINBAR
        ====================================================================== */
     nav.navigation {
         background-color: rgba(10, 10, 13, 0.65) !important;
@@ -148,7 +161,10 @@
         border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
     }
 
-    nav.navigation > .navigation {
+    nav.navigation > .navigation,
+    nav.navigation .folders,
+    nav.navigation .bottomGroup,
+    nav.navigation .separator {
         background: transparent !important;
     }
 
@@ -190,10 +206,9 @@
         box-shadow: none !important;
     }
 
-    .openedChat > header,
-    .openedChat > [class*="header"],
-    main > header,
-    main > [class*="header"] {
+    /* Шапка чата (topbar) */
+    .openedChat .topbar.svelte-1rr87da,
+    .openedChat .headerWrapper.svelte-1rr87da {
         background-color: rgba(14, 14, 18, 0.48) !important;
         backdrop-filter: blur(24px) saturate(180%) !important;
         -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
@@ -201,7 +216,16 @@
         box-shadow: none !important;
     }
 
-    .openedChat [class*="pinned"],
+    /* Закреплённое сообщение (pinbar) */
+    .openedChat .pinbar.svelte-15zyq35 {
+        background-color: rgba(18, 18, 22, 0.55) !important;
+        backdrop-filter: blur(20px) saturate(160%) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+        border-radius: 12px !important;
+        box-shadow: none !important;
+    }
+
     .openedChat [class*="banner"] {
         background-color: rgba(18, 18, 22, 0.52) !important;
         backdrop-filter: blur(20px) saturate(160%) !important;
@@ -210,11 +234,20 @@
         box-shadow: none !important;
     }
 
+    /* Зона drag-and-drop вложений */
+    .openedChat .zone.svelte-1j1uzh9 {
+        background: rgba(24, 24, 28, 0.72) !important;
+        backdrop-filter: blur(20px) saturate(160%) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+        border: 1px dashed rgba(255, 255, 255, 0.16) !important;
+        border-radius: 18px !important;
+    }
+
     /* ======================================================================
-       3. iOS SEARCH & CHAT ITEMS (CLEAN HOVER WITHOUT GREY TOP BAR ARTIFACT)
+       3. SEARCH & CHAT LIST (реальные классы: cell.svelte-i2r5op)
        ====================================================================== */
     aside.aside .search .input,
-    aside.aside input[type="text"] {
+    aside.aside .input.svelte-1uj997j {
         background-color: rgba(255, 255, 255, 0.08) !important;
         border: none !important;
         border-radius: 11px !important;
@@ -222,39 +255,56 @@
         transition: background-color 0.2s var(--apple-spring), transform 0.2s var(--apple-spring) !important;
     }
 
-    aside.aside .search .input:focus-within {
+    aside.aside .search .input:focus-within,
+    aside.aside .input.svelte-1uj997j:focus-within {
         background-color: rgba(255, 255, 255, 0.13) !important;
         transform: scale(1.008) !important;
     }
 
-    aside.aside .item,
-    aside.aside .item::before,
-    aside.aside .item::after {
+    aside.aside .field.svelte-1uj997j::placeholder {
+        color: rgba(255, 255, 255, 0.42) !important;
+    }
+
+    /* Строка чата: кнопка cell внутри wrapper */
+    aside.aside .wrapper--withActions.svelte-i2r5op {
+        margin: 1px 6px !important;
+        border-radius: 13px !important;
+    }
+
+    aside.aside button.cell.svelte-i2r5op,
+    aside.aside button.cell.svelte-i2r5op::before,
+    aside.aside button.cell.svelte-i2r5op::after {
         border: none !important;
         box-shadow: none !important;
         outline: none !important;
     }
 
-    aside.aside .item {
+    aside.aside button.cell.svelte-i2r5op {
         border-radius: 13px !important;
-        margin: 1px 6px !important;
         background: transparent !important;
         transition: background-color 0.18s var(--apple-spring), transform 0.15s var(--apple-spring) !important;
     }
 
-    aside.aside .item:hover {
+    aside.aside button.cell.svelte-i2r5op:hover {
         background-color: rgba(255, 255, 255, 0.07) !important;
     }
 
-    aside.aside .item:active {
+    aside.aside button.cell.svelte-i2r5op:active {
         transform: scale(0.985) !important;
         background-color: rgba(255, 255, 255, 0.11) !important;
     }
 
-    aside.aside .item[aria-selected="true"],
-    aside.aside .item[class*="active"],
-    aside.aside .item[class*="selected"] {
+    aside.aside button.cell--selected.svelte-i2r5op {
         background-color: rgba(255, 255, 255, 0.13) !important;
+    }
+
+    aside.aside .pinSeparator.svelte-1hgamje {
+        background: transparent !important;
+    }
+
+    /* Печать "..." в списке чатов */
+    aside.aside .typing.svelte-kn10kn {
+        color: rgba(255, 255, 255, 0.55) !important;
     }
 
     button.splitter {
@@ -336,7 +386,7 @@
     }
 
     /* ======================================================================
-       5. iMESSAGE BUBBLES & SPRING ANIMATIONS
+       5. iMESSAGE BUBBLES — ПЕРЕМЕННЫЕ (атрибут data-bubbles-variant жив)
        ====================================================================== */
     [data-bubbles-variant="incoming"] {
         --bubbles-background-bubble: rgba(26, 26, 30, 0.84) !important;
@@ -354,11 +404,20 @@
         --bubbles-text-link: #ffffff !important;
         --bubbles-text-md-link: #f5f5f7 !important;
         --bubbles-icon-comment: #f5f5f7 !important;
+        --bubbles-text-author: #d1d1d6 !important;
+        --message-author-color: #d1d1d6 !important;
+        --bubbles-text-reply-name: #f5f5f7 !important;
+        --bubbles-text-reply-body: rgba(255, 255, 255, 0.66) !important;
 
         --bubbles-background-reaction-inside-my: #ffffff !important;
         --bubbles-background-reaction-outside-my: #ffffff !important;
         --bubbles-text-reaction-inside-my: #000000 !important;
         --bubbles-text-reaction-outside-my: #000000 !important;
+
+        /* Цитата-капсула ВНЕ пузыря: тёмное стекло */
+        --capsule-outside: rgba(26, 26, 30, 0.9) !important;
+        --states-capsule-outside-hover: rgba(34, 34, 40, 0.94) !important;
+        --states-capsule-outside-pressed: rgba(40, 40, 46, 0.96) !important;
     }
 
     [data-bubbles-variant="outgoing"] {
@@ -372,6 +431,7 @@
         --bubbles-text-body: #000000 !important;
         --bubbles-text-body-secondary: rgba(0, 0, 0, 0.62) !important;
         --bubbles-text-author: #000000 !important;
+        --message-author-color: #000000 !important;
         --bubbles-text-time: rgba(0, 0, 0, 0.5) !important;
         --bubbles-text-reply-name: #000000 !important;
         --bubbles-text-reply-body: rgba(0, 0, 0, 0.68) !important;
@@ -395,6 +455,13 @@
         --bubbles-background-reaction-outside-others: rgba(0, 0, 0, 0.08) !important;
         --bubbles-text-reaction-inside-others: #000000 !important;
         --bubbles-text-reaction-outside-others: #000000 !important;
+
+        /* Цитата-капсула ВНЕ пузыря: светлая капсула, чёрный текст (как в iMessage) */
+        --capsule-outside: rgba(255, 255, 255, 0.92) !important;
+        --states-capsule-outside-hover: rgba(245, 245, 247, 0.96) !important;
+        --states-capsule-outside-pressed: rgba(235, 235, 240, 1) !important;
+        --text-primary-inverse-static: #000000 !important;
+        --icon-primary-inverse-static: #000000 !important;
     }
 
     .message .bubble,
@@ -428,6 +495,12 @@
         filter: grayscale(1) contrast(1.15) !important;
     }
 
+    /* Время вне пузыря (стикеры/эмодзи) — читаемо на тёмных обоях */
+    [data-bubbles-variant="outgoing"] .meta--bubbled-outside {
+        --bubbles-text-time: rgba(255, 255, 255, 0.6) !important;
+        color: rgba(255, 255, 255, 0.6) !important;
+    }
+
     @keyframes msg-spring-in {
         from {
             opacity: 0;
@@ -444,16 +517,75 @@
     }
 
     /* ======================================================================
-       6. LINKS, PREVIEWS & OUTGOING VOICE CONTROLS
+       6. ЦИТАТЫ-ОТВЕТЫ (mark.svelte-m3np2o) — ГЛАВНЫЙ ФИКС v6
        ====================================================================== */
-    [data-bubbles-variant="outgoing"] .text a,
-    [data-bubbles-variant="outgoing"] .link.svelte-q2ybpg,
-    .message.message--isOut .text a {
+    /* Цитата ВНУТРИ пузыря: мягкая подложка и скругление */
+    [data-bubbles-variant="outgoing"] .bubbleContent .link .mark:not(.mark--outside) {
+        background: rgba(0, 0, 0, 0.06) !important;
+        border-radius: 10px !important;
+        padding: 5px 9px !important;
+    }
+
+    [data-bubbles-variant="incoming"] .bubbleContent .link .mark:not(.mark--outside) {
+        background: rgba(255, 255, 255, 0.08) !important;
+        border-radius: 10px !important;
+        padding: 5px 9px !important;
+    }
+
+    /* Имя автора цитаты */
+    [data-bubbles-variant="outgoing"] .bubbleContent .mark .author {
         color: #000000 !important;
     }
 
-    [data-bubbles-variant="incoming"] .text a,
-    [data-bubbles-variant="incoming"] .link.svelte-q2ybpg {
+    [data-bubbles-variant="incoming"] .bubbleContent .mark .author {
+        color: #f5f5f7 !important;
+    }
+
+    /* Текст цитаты */
+    [data-bubbles-variant="outgoing"] .bubbleContent .mark > .text {
+        color: rgba(0, 0, 0, 0.68) !important;
+    }
+
+    [data-bubbles-variant="incoming"] .bubbleContent .mark > .text {
+        color: rgba(255, 255, 255, 0.72) !important;
+    }
+
+    /* Цитата-капсула ВНЕ пузыря (rowReply над группой) */
+    .mark--outside.svelte-m3np2o {
+        border: none !important;
+        border-radius: 12px !important;
+        backdrop-filter: blur(14px) saturate(150%) !important;
+        -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18) !important;
+    }
+
+    .mark--outside.svelte-m3np2o::before {
+        border-radius: 2px 0 0 2px !important;
+    }
+
+    [data-bubbles-variant="outgoing"] .mark--outside::before {
+        background: rgba(0, 0, 0, 0.75) !important;
+    }
+
+    [data-bubbles-variant="incoming"] .mark--outside::before {
+        background: rgba(245, 245, 247, 0.85) !important;
+    }
+
+    /* "Удалённое сообщение" в капсуле */
+    .mark--outside.svelte-m3np2o > .removed {
+        color: var(--text-primary-inverse-static) !important;
+        opacity: 0.75 !important;
+    }
+
+    /* ======================================================================
+       7. LINKS, VOICE CONTROLS & RICH CONTENT
+       ====================================================================== */
+    [data-bubbles-variant="outgoing"] .bubbleContent a,
+    .message.message--isOut .bubbleContent a {
+        color: #000000 !important;
+    }
+
+    [data-bubbles-variant="incoming"] .bubbleContent a {
         color: #ffffff !important;
     }
 
@@ -487,34 +619,15 @@
         vertical-align: middle !important;
     }
 
-    .bubbleContent .wrapper.svelte-newecv,
-    .bubbleContent .wrapper.svelte-newecv * {
-        text-decoration: none !important;
+    /* Упоминания @*/
+    .bubbleContent .mention.svelte-11mw5ic {
+        background: transparent !important;
+        border: none !important;
     }
 
-    [data-bubbles-variant="outgoing"] .wrapper.svelte-newecv {
-        background: rgba(0, 0, 0, 0.05) !important;
-        border-left: 2.5px solid #000000 !important;
-        border-radius: 10px !important;
-        padding: 6px 9px !important;
-    }
-
-    [data-bubbles-variant="incoming"] .wrapper.svelte-newecv {
-        background: rgba(255, 255, 255, 0.07) !important;
-        border-left: 2.5px solid #f5f5f7 !important;
-        border-radius: 10px !important;
-        padding: 6px 9px !important;
-    }
-
-    [data-bubbles-variant="outgoing"] .bubbleContent {
-        --icon-themed: #000000 !important;
-        --icon-themed-contrast: #000000 !important;
-        --text-themed: #000000 !important;
-        --controls-active: #000000 !important;
-        --button-primary: #000000 !important;
-        --button-secondary: rgba(0, 0, 0, 0.08) !important;
-        --bubbles-text-body: #000000 !important;
-        --bubbles-text-body-secondary: rgba(0, 0, 0, 0.62) !important;
+    [data-bubbles-variant="outgoing"] .bubbleContent span,
+    [data-bubbles-variant="outgoing"] .bubbleContent div {
+        color: #000000 !important;
     }
 
     [data-bubbles-variant="outgoing"] .bubbleContent svg,
@@ -532,11 +645,6 @@
         filter: invert(1) contrast(1.4) !important;
     }
 
-    [data-bubbles-variant="outgoing"] .bubbleContent span,
-    [data-bubbles-variant="outgoing"] .bubbleContent div {
-        color: #000000 !important;
-    }
-
     [data-bubbles-variant="outgoing"] .bubbleContent [class*="bar"],
     [data-bubbles-variant="outgoing"] .bubbleContent [class*="wave"] span,
     [data-bubbles-variant="outgoing"] .bubbleContent [class*="wave"] div:empty {
@@ -549,8 +657,16 @@
         background-color: rgba(255, 255, 255, 0.5) !important;
     }
 
+    /* Медиа в пузырях */
+    .bubbleContent img:not(.max-link-favicon):not([class*="avatar"]):not([class*="emoji"]):not([class*="icon"]),
+    .bubbleContent video {
+        border-radius: 14px !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18) !important;
+        transition: transform 0.2s var(--apple-spring) !important;
+    }
+
     /* ======================================================================
-       7. CODE BLOCKS
+       8. CODE BLOCKS
        ====================================================================== */
     .bubbleContent .max-code-wrapper {
         position: relative !important;
@@ -659,7 +775,7 @@
         background: rgba(0, 0, 0, 0.16) !important;
     }
 
-    /* Inline code (`code`) */
+    /* Inline code */
     .bubbleContent code {
         font-family: "SF Mono", "Cascadia Code", "JetBrains Mono", "Consolas", monospace !important;
         font-size: 0.92em !important;
@@ -680,7 +796,7 @@
     }
 
     /* ======================================================================
-       8. COMPOSER & VOICE RECORDING
+       9. COMPOSER & VOICE RECORDING (хэши не изменились)
        ====================================================================== */
     .composer.svelte-17fi2hf,
     .composerContainer.svelte-nwz8cp {
@@ -704,7 +820,8 @@
     }
 
     .composerContainer textarea,
-    .composerContainer [contenteditable="true"] {
+    .composerContainer [contenteditable],
+    .composerContainer [contenteditable=""] {
         background: transparent !important;
         color: #ffffff !important;
         caret-color: #ffffff !important;
@@ -714,6 +831,10 @@
 
     .composerContainer textarea::placeholder {
         color: rgba(255, 255, 255, 0.42) !important;
+    }
+
+    .composerContainer .btn.svelte-nwz8cp {
+        background: transparent !important;
     }
 
     .composerContainer .button--primary {
@@ -759,7 +880,7 @@
     }
 
     /* ======================================================================
-       9. CALLS, MENUS, SETTINGS & PROFILE DRAWER (ZERO SQUARE BORDERS)
+       10. CALLS, MENUS, MODALS & SETTINGS
        ====================================================================== */
     @keyframes call-pulse-mono {
         0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.24); }
@@ -841,6 +962,8 @@
         transform: scale(1.06) !important;
     }
 
+    /* Контекстное меню (actionsMenu) — реальный класс */
+    .actionsMenu.svelte-1xozgp3,
     div:has(> .cropped > .scrollable .actionsMenuItem) {
         background-color: rgba(24, 24, 28, 0.72) !important;
         backdrop-filter: blur(26px) saturate(180%) !important;
@@ -860,7 +983,28 @@
         background-color: rgba(255, 255, 255, 0.1) !important;
     }
 
-    /* Profile, Group Info & Settings — zero square borders */
+    /* Модалки и нижние шиты (используют --background-primary, который мы обнулили) */
+    .modal.svelte-1fkq723 {
+        background-color: rgba(22, 22, 26, 0.86) !important;
+        backdrop-filter: blur(28px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65) !important;
+    }
+
+    .content.svelte-1ddd6sk {
+        background-color: rgba(22, 22, 26, 0.88) !important;
+        backdrop-filter: blur(30px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(30px) saturate(180%) !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+
+    .overlay.svelte-dhu9n {
+        backdrop-filter: blur(6px) !important;
+        -webkit-backdrop-filter: blur(6px) !important;
+    }
+
+    /* Профиль, настройки */
     .layout.svelte-zkp0ld,
     .settingsTab,
     [class*="settingsTab"] {
@@ -901,6 +1045,11 @@
         border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
     }
 
+    /* Острова настроек (island) — прозрачный sticky-хвост */
+    .island.svelte-5v5vyf .sticky-header.svelte-5v5vyf::before {
+        background: transparent !important;
+    }
+
     .avatar.svelte-1gp4c0a,
     .avatarStoryRingMask.svelte-6ybo81 {
         border: none !important;
@@ -938,12 +1087,15 @@
         overflow: hidden !important;
     }
 
-    .input.svelte-1w2hs39 {
+    .input.svelte-1w2hs39,
+    .input.svelte-1uj997j.input--default,
+    .textarea.svelte-16ppd4x.textarea--default {
         background-color: rgba(255, 255, 255, 0.07) !important;
         border: none !important;
         border-radius: 10px !important;
     }
 
+    .cell.svelte-2ng1kx,
     .cell--clickable.svelte-1vq7g9x,
     .settingsTab [class*="cell"] {
         border: none !important;
@@ -951,13 +1103,62 @@
         transition: background-color 0.14s var(--apple-spring) !important;
     }
 
+    .cell.svelte-2ng1kx:hover,
     .cell--clickable.svelte-1vq7g9x:hover,
     .settingsTab [class*="cell"]:hover {
         background-color: rgba(255, 255, 255, 0.08) !important;
     }
 
     /* ======================================================================
-       10. POPOVERS, PICKERS, TOOLTIPS & TOASTS (GLASS EVERYWHERE)
+       11. REACTIONS BAR & MESSAGE HOVER ACTIONS
+       ====================================================================== */
+    [class*="reactionsBar"],
+    [class*="messageActions"],
+    [class*="hoverActions"],
+    [class*="bubbleActions"] {
+        background-color: rgba(24, 24, 28, 0.82) !important;
+        backdrop-filter: blur(22px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-radius: 999px !important;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
+        animation: glass-pop-in 0.16s var(--apple-bounce) !important;
+    }
+
+    /* ======================================================================
+       12. SYSTEM CAPSULES (даты/системные сообщения)
+       ====================================================================== */
+    .systemCapsule.svelte-bprxlx {
+        background: rgba(18, 18, 22, 0.62) !important;
+        backdrop-filter: blur(16px) saturate(160%) !important;
+        -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+        border-radius: 999px !important;
+        color: rgba(255, 255, 255, 0.72) !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 5px 14px !important;
+    }
+
+    .capsuleSeparator.svelte-3850xr {
+        background: transparent !important;
+    }
+
+    [class*="systemMessage"],
+    [class*="serviceMessage"] {
+        color: rgba(255, 255, 255, 0.55) !important;
+        text-align: center !important;
+    }
+
+    [class*="unreadDivider"],
+    [class*="unreadMessages"] {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+    }
+
+    /* ======================================================================
+       13. POPOVERS, PICKERS, TOOLTIPS & TOASTS (GLASS EVERYWHERE)
        ====================================================================== */
     [class*="popover"],
     [class*="dropdown"],
@@ -999,137 +1200,7 @@
     }
 
     /* ======================================================================
-       11. MEDIA IN BUBBLES (IMESSAGE-STYLE ROUNDED IMAGES & VIDEO)
-       ====================================================================== */
-    .bubbleContent img:not(.max-link-favicon):not([class*="avatar"]):not([class*="emoji"]):not([class*="icon"]),
-    .bubbleContent video {
-        border-radius: 14px !important;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18) !important;
-        transition: transform 0.2s var(--apple-spring) !important;
-    }
-
-    /* ======================================================================
-       12. LINK PREVIEW CARDS
-       ====================================================================== */
-    .bubbleContent [class*="linkPreview"],
-    .bubbleContent [class*="unfurled"],
-    .bubbleContent [class*="snippet"],
-    .bubbleContent [class*="sitePreview"] {
-        background: rgba(255, 255, 255, 0.05) !important;
-        border: none !important;
-        border-left: 2.5px solid rgba(255, 255, 255, 0.35) !important;
-        border-radius: 12px !important;
-        padding: 7px 10px !important;
-        margin-top: 5px !important;
-        overflow: hidden !important;
-    }
-
-    [data-bubbles-variant="outgoing"] .bubbleContent [class*="linkPreview"],
-    [data-bubbles-variant="outgoing"] .bubbleContent [class*="unfurled"],
-    [data-bubbles-variant="outgoing"] .bubbleContent [class*="snippet"],
-    [data-bubbles-variant="outgoing"] .bubbleContent [class*="sitePreview"] {
-        background: rgba(0, 0, 0, 0.05) !important;
-        border-left: 2.5px solid rgba(0, 0, 0, 0.5) !important;
-    }
-
-    /* ======================================================================
-       13. REACTIONS BAR & MESSAGE HOVER ACTIONS
-       ====================================================================== */
-    [class*="reactionsBar"],
-    [class*="messageActions"],
-    [class*="hoverActions"],
-    [class*="bubbleActions"] {
-        background-color: rgba(24, 24, 28, 0.82) !important;
-        backdrop-filter: blur(22px) saturate(180%) !important;
-        -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-        border: 1px solid rgba(255, 255, 255, 0.09) !important;
-        border-radius: 999px !important;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
-        animation: glass-pop-in 0.16s var(--apple-bounce) !important;
-    }
-
-    /* ======================================================================
-       14. TYPING INDICATOR, DATE CHIPS & SYSTEM MESSAGES
-       ====================================================================== */
-    @keyframes typing-bounce {
-        0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-        30% { transform: translateY(-3px); opacity: 1; }
-    }
-
-    [class*="typing"] [class*="dot"],
-    [class*="typingIndicator"] span:nth-child(1),
-    [class*="typingIndicator"] span:nth-child(2),
-    [class*="typingIndicator"] span:nth-child(3) {
-        animation: typing-bounce 1.2s infinite ease-in-out !important;
-    }
-
-    [class*="typing"] [class*="dot"]:nth-child(2),
-    [class*="typingIndicator"] span:nth-child(2) {
-        animation-delay: 0.15s !important;
-    }
-
-    [class*="typing"] [class*="dot"]:nth-child(3),
-    [class*="typingIndicator"] span:nth-child(3) {
-        animation-delay: 0.3s !important;
-    }
-
-    [class*="dateChip"],
-    [class*="dateSeparator"] {
-        background: rgba(18, 18, 22, 0.62) !important;
-        backdrop-filter: blur(16px) saturate(160%) !important;
-        -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
-        border-radius: 999px !important;
-        padding: 4px 14px !important;
-        color: rgba(255, 255, 255, 0.72) !important;
-        font-size: 12px !important;
-        font-weight: 600 !important;
-        letter-spacing: 0.01em !important;
-        box-shadow: none !important;
-        border: none !important;
-    }
-
-    [class*="systemMessage"],
-    [class*="serviceMessage"] {
-        color: rgba(255, 255, 255, 0.55) !important;
-        font-size: 12.5px !important;
-        text-align: center !important;
-    }
-
-    [class*="unreadDivider"],
-    [class*="unreadMessages"] {
-        color: #ffffff !important;
-        font-weight: 600 !important;
-    }
-
-    /* ======================================================================
-       15. DARK SCROLLBARS (WEBKIT) & COLOR SCHEME
-       ====================================================================== */
-    ::-webkit-scrollbar {
-        width: 8px !important;
-        height: 8px !important;
-    }
-
-    ::-webkit-scrollbar-track {
-        background: transparent !important;
-    }
-
-    ::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.14) !important;
-        border-radius: 999px !important;
-        border: 2px solid transparent !important;
-        background-clip: padding-box !important;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-        background-color: rgba(255, 255, 255, 0.26) !important;
-    }
-
-    ::-webkit-scrollbar-corner {
-        background: transparent !important;
-    }
-
-    /* ======================================================================
-       16. ACCESSIBILITY: FOCUS RINGS, REDUCED MOTION, NO-BLUR FALLBACK
+       14. ACCESSIBILITY: FOCUS RINGS, REDUCED MOTION, NO-BLUR FALLBACK
        ====================================================================== */
     :focus-visible {
         outline: 2px solid rgba(255, 255, 255, 0.55) !important;
@@ -1153,6 +1224,8 @@
         aside.aside,
         .composerContainer .composer.svelte-nwz8cp,
         [data-testid="calls:incoming-dialog"],
+        .actionsMenu.svelte-1xozgp3,
+        .modal.svelte-1fkq723,
         [class*="popover"],
         [class*="dropdown"] {
             background-color: rgba(14, 14, 18, 0.94) !important;
