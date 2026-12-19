@@ -1,9 +1,13 @@
 // ==UserScript==
-// @name         MAX Web — Wallpaper, Ringtone, Favicon & Link Favicons
-// @namespace    max-custom-theme
-// @version      6.3
+// @name         iMessage Dark — Assets, Title, Favicon & Utilities for MAX
+// @namespace    https://github.com/vlsh1x/assets
+// @version      7.0
+// @description  Apple iMessage styling helpers, wallpaper, ringtone, favicon and tab title for web.max.ru
+// @author       vlsh1x
 // @match        *://web.max.ru/*
 // @match        *://max.ru/*
+// @updateURL    https://cdn.jsdelivr.net/gh/vlsh1x/assets@main/iMessage/server.user.js
+// @downloadURL  https://cdn.jsdelivr.net/gh/vlsh1x/assets@main/iMessage/server.user.js
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
 // @connect      githubusercontent.com
@@ -73,10 +77,13 @@
         }
     }
 
-    // ======================================================================
-    // КАСТОМНАЯ ИКОНКА ВКЛАДКИ (FAVICON)
-    // ======================================================================
-    function applyFavicon() {
+    function applyFaviconAndTitle() {
+        const countMatch = document.title.match(/^\(\d+\)/);
+        const targetTitle = countMatch ? `${countMatch[0]} iMessage` : 'iMessage';
+        if (document.title !== targetTitle) {
+            document.title = targetTitle;
+        }
+
         if (!faviconBlobUrl || !document.head) return;
         document.documentElement.style.setProperty('--custom-header-icon', `url("${faviconBlobUrl}")`, 'important');
 
@@ -108,15 +115,12 @@
             ringtoneBlobUrl = ring;
             faviconBlobUrl = fav;
             applyWallpaper();
-            applyFavicon();
+            applyFaviconAndTitle();
         } catch (err) {
-            console.error('[MAX Theme] Ошибка загрузки ресурсов:', err);
+            console.error('[iMessage Theme] Asset load error:', err);
         }
     }
 
-    // ======================================================================
-    // МИНИ-ЛОГОТИПЫ (FAVICONS) ДЛЯ ССЫЛОК
-    // ======================================================================
     async function getFaviconBlob(domain) {
         if (faviconCache.has(domain)) return faviconCache.get(domain);
         const url = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
@@ -168,9 +172,6 @@
         });
     }
 
-    // ======================================================================
-    // КАСТОМНЫЙ РИНГТОН И ГЛУШЕНИЕ СТАНДАРТНОГО ЗВУКА
-    // ======================================================================
     function startCustomRingtone() {
         if (!ringtoneBlobUrl) return;
         try {
@@ -231,9 +232,6 @@
         return origMediaPlay.apply(this, arguments);
     };
 
-    // ======================================================================
-    // УМНЫЙ ПАРСИНГ ```КОДА``` И КНОПКА КОПИРОВАНИЯ В ОДИН КЛИК
-    // ======================================================================
     function enhanceCodeBlocks(root = document.body) {
         if (!root || !root.querySelectorAll) return;
 
@@ -291,12 +289,12 @@
             return;
         }
         applyWallpaper();
-        applyFavicon();
+        applyFaviconAndTitle();
         enhanceLinks();
         enhanceCodeBlocks();
         const observer = new MutationObserver((mutations) => {
             applyWallpaper();
-            applyFavicon();
+            applyFaviconAndTitle();
             checkIncomingDialog();
             for (const m of mutations) {
                 for (const node of m.addedNodes) {
@@ -310,7 +308,7 @@
         observer.observe(document.documentElement, { childList: true, subtree: true });
         setInterval(() => {
             applyWallpaper();
-            applyFavicon();
+            applyFaviconAndTitle();
             checkIncomingDialog();
             enhanceLinks();
             enhanceCodeBlocks();
