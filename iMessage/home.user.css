@@ -1,8 +1,8 @@
 /* ==UserStyle==
 @name           iMessage Dark — Apple Liquid Glass Pro for MAX
 @namespace      https://github.com/vlsh1x/assets
-@version        4.0.0
-@description    iOS / macOS Liquid Glass theme for web.max.ru
+@version        5.0.0
+@description    iOS / macOS Liquid Glass theme for web.max.ru — glass surfaces, iMessage bubbles, dark scrollbars, accessibility
 @author         vlsh1x
 @updateURL      https://raw.githubusercontent.com/vlsh1x/assets/main/iMessage/home.user.css
 ==/UserStyle== */
@@ -13,6 +13,8 @@
         --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Inter", system-ui, sans-serif !important;
         --font-family-headers: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Inter", system-ui, sans-serif !important;
         --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Inter", system-ui, sans-serif !important;
+
+        color-scheme: dark !important;
 
         --background-surface: transparent !important;
         --background-primary: transparent !important;
@@ -270,7 +272,7 @@
     }
 
     /* ======================================================================
-       4. iMessage HEADER BRANDING & SMOOTH STORIES PARK
+       4. iMESSAGE HEADER BRANDING & SMOOTH STORIES PARK
        ====================================================================== */
     aside.aside .header .info,
     aside.aside .header .titleWrapper {
@@ -334,7 +336,7 @@
     }
 
     /* ======================================================================
-       5. iMessage BUBBLES & SPRING ANIMATIONS
+       5. iMESSAGE BUBBLES & SPRING ANIMATIONS
        ====================================================================== */
     [data-bubbles-variant="incoming"] {
         --bubbles-background-bubble: rgba(26, 26, 30, 0.84) !important;
@@ -541,6 +543,12 @@
         background-color: rgba(0, 0, 0, 0.45) !important;
     }
 
+    [data-bubbles-variant="incoming"] .bubbleContent [class*="bar"],
+    [data-bubbles-variant="incoming"] .bubbleContent [class*="wave"] span,
+    [data-bubbles-variant="incoming"] .bubbleContent [class*="wave"] div:empty {
+        background-color: rgba(255, 255, 255, 0.5) !important;
+    }
+
     /* ======================================================================
        7. CODE BLOCKS
        ====================================================================== */
@@ -556,11 +564,14 @@
         line-height: 1.45 !important;
         white-space: pre-wrap !important;
         word-break: break-word !important;
-        overflow: hidden !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        max-height: 340px !important;
+        scrollbar-width: thin !important;
     }
 
     .bubbleContent .max-code-wrapper::before {
-        content: "CODE" !important;
+        content: attr(data-lang) !important;
         position: absolute !important;
         top: 0 !important;
         left: 0 !important;
@@ -574,6 +585,18 @@
         font-weight: 700 !important;
         letter-spacing: 0.8px !important;
         pointer-events: none !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+    }
+
+    .bubbleContent .max-code-wrapper::-webkit-scrollbar {
+        width: 6px !important;
+    }
+
+    .bubbleContent .max-code-wrapper::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.18) !important;
+        border-radius: 999px !important;
     }
 
     [data-bubbles-variant="incoming"] .max-code-wrapper {
@@ -602,6 +625,7 @@
         right: 5px !important;
         height: 18px !important;
         padding: 0 8px !important;
+        border: none !important;
         border-radius: 6px !important;
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif !important;
         font-size: 10.5px !important;
@@ -611,6 +635,10 @@
         cursor: pointer !important;
         transition: all 0.15s var(--apple-spring) !important;
         z-index: 2 !important;
+    }
+
+    .bubbleContent .max-copy-code-btn:active {
+        transform: scale(0.92) !important;
     }
 
     [data-bubbles-variant="incoming"] .max-copy-code-btn {
@@ -629,6 +657,26 @@
 
     [data-bubbles-variant="outgoing"] .max-copy-code-btn:hover {
         background: rgba(0, 0, 0, 0.16) !important;
+    }
+
+    /* Inline code (`code`) */
+    .bubbleContent code {
+        font-family: "SF Mono", "Cascadia Code", "JetBrains Mono", "Consolas", monospace !important;
+        font-size: 0.92em !important;
+        padding: 1.5px 5px !important;
+        border-radius: 5px !important;
+        -webkit-box-decoration-break: clone !important;
+        box-decoration-break: clone !important;
+    }
+
+    [data-bubbles-variant="incoming"] .bubbleContent code {
+        background: rgba(255, 255, 255, 0.1) !important;
+        color: #f5f5f7 !important;
+    }
+
+    [data-bubbles-variant="outgoing"] .bubbleContent code {
+        background: rgba(0, 0, 0, 0.06) !important;
+        color: #000000 !important;
     }
 
     /* ======================================================================
@@ -653,6 +701,19 @@
         border: 1px solid rgba(255, 255, 255, 0.08) !important;
         border-radius: 22px !important;
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4) !important;
+    }
+
+    .composerContainer textarea,
+    .composerContainer [contenteditable="true"] {
+        background: transparent !important;
+        color: #ffffff !important;
+        caret-color: #ffffff !important;
+        border: none !important;
+        outline: none !important;
+    }
+
+    .composerContainer textarea::placeholder {
+        color: rgba(255, 255, 255, 0.42) !important;
     }
 
     .composerContainer .button--primary {
@@ -893,5 +954,208 @@
     .cell--clickable.svelte-1vq7g9x:hover,
     .settingsTab [class*="cell"]:hover {
         background-color: rgba(255, 255, 255, 0.08) !important;
+    }
+
+    /* ======================================================================
+       10. POPOVERS, PICKERS, TOOLTIPS & TOASTS (GLASS EVERYWHERE)
+       ====================================================================== */
+    [class*="popover"],
+    [class*="dropdown"],
+    [class*="emojiPicker"],
+    [class*="stickerPicker"],
+    [class*="avatarPicker"],
+    [class*="reactionsPicker"] {
+        background-color: rgba(24, 24, 28, 0.78) !important;
+        backdrop-filter: blur(26px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 16px !important;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55) !important;
+        animation: glass-pop-in 0.18s var(--apple-bounce) !important;
+    }
+
+    [class*="tooltip"] {
+        background-color: rgba(12, 12, 15, 0.92) !important;
+        backdrop-filter: blur(16px) !important;
+        -webkit-backdrop-filter: blur(16px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 9px !important;
+        color: #f5f5f7 !important;
+        font-size: 12px !important;
+        font-weight: 500 !important;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    [class*="toast"],
+    [class*="notificationPopup"] {
+        background-color: rgba(22, 22, 26, 0.82) !important;
+        backdrop-filter: blur(24px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-radius: 16px !important;
+        box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55) !important;
+        color: #f5f5f7 !important;
+        animation: glass-pop-in 0.22s var(--apple-bounce) !important;
+    }
+
+    /* ======================================================================
+       11. MEDIA IN BUBBLES (IMESSAGE-STYLE ROUNDED IMAGES & VIDEO)
+       ====================================================================== */
+    .bubbleContent img:not(.max-link-favicon):not([class*="avatar"]):not([class*="emoji"]):not([class*="icon"]),
+    .bubbleContent video {
+        border-radius: 14px !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18) !important;
+        transition: transform 0.2s var(--apple-spring) !important;
+    }
+
+    /* ======================================================================
+       12. LINK PREVIEW CARDS
+       ====================================================================== */
+    .bubbleContent [class*="linkPreview"],
+    .bubbleContent [class*="unfurled"],
+    .bubbleContent [class*="snippet"],
+    .bubbleContent [class*="sitePreview"] {
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: none !important;
+        border-left: 2.5px solid rgba(255, 255, 255, 0.35) !important;
+        border-radius: 12px !important;
+        padding: 7px 10px !important;
+        margin-top: 5px !important;
+        overflow: hidden !important;
+    }
+
+    [data-bubbles-variant="outgoing"] .bubbleContent [class*="linkPreview"],
+    [data-bubbles-variant="outgoing"] .bubbleContent [class*="unfurled"],
+    [data-bubbles-variant="outgoing"] .bubbleContent [class*="snippet"],
+    [data-bubbles-variant="outgoing"] .bubbleContent [class*="sitePreview"] {
+        background: rgba(0, 0, 0, 0.05) !important;
+        border-left: 2.5px solid rgba(0, 0, 0, 0.5) !important;
+    }
+
+    /* ======================================================================
+       13. REACTIONS BAR & MESSAGE HOVER ACTIONS
+       ====================================================================== */
+    [class*="reactionsBar"],
+    [class*="messageActions"],
+    [class*="hoverActions"],
+    [class*="bubbleActions"] {
+        background-color: rgba(24, 24, 28, 0.82) !important;
+        backdrop-filter: blur(22px) saturate(180%) !important;
+        -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-radius: 999px !important;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
+        animation: glass-pop-in 0.16s var(--apple-bounce) !important;
+    }
+
+    /* ======================================================================
+       14. TYPING INDICATOR, DATE CHIPS & SYSTEM MESSAGES
+       ====================================================================== */
+    @keyframes typing-bounce {
+        0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+        30% { transform: translateY(-3px); opacity: 1; }
+    }
+
+    [class*="typing"] [class*="dot"],
+    [class*="typingIndicator"] span:nth-child(1),
+    [class*="typingIndicator"] span:nth-child(2),
+    [class*="typingIndicator"] span:nth-child(3) {
+        animation: typing-bounce 1.2s infinite ease-in-out !important;
+    }
+
+    [class*="typing"] [class*="dot"]:nth-child(2),
+    [class*="typingIndicator"] span:nth-child(2) {
+        animation-delay: 0.15s !important;
+    }
+
+    [class*="typing"] [class*="dot"]:nth-child(3),
+    [class*="typingIndicator"] span:nth-child(3) {
+        animation-delay: 0.3s !important;
+    }
+
+    [class*="dateChip"],
+    [class*="dateSeparator"] {
+        background: rgba(18, 18, 22, 0.62) !important;
+        backdrop-filter: blur(16px) saturate(160%) !important;
+        -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+        border-radius: 999px !important;
+        padding: 4px 14px !important;
+        color: rgba(255, 255, 255, 0.72) !important;
+        font-size: 12px !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.01em !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+
+    [class*="systemMessage"],
+    [class*="serviceMessage"] {
+        color: rgba(255, 255, 255, 0.55) !important;
+        font-size: 12.5px !important;
+        text-align: center !important;
+    }
+
+    [class*="unreadDivider"],
+    [class*="unreadMessages"] {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+    }
+
+    /* ======================================================================
+       15. DARK SCROLLBARS (WEBKIT) & COLOR SCHEME
+       ====================================================================== */
+    ::-webkit-scrollbar {
+        width: 8px !important;
+        height: 8px !important;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent !important;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.14) !important;
+        border-radius: 999px !important;
+        border: 2px solid transparent !important;
+        background-clip: padding-box !important;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background-color: rgba(255, 255, 255, 0.26) !important;
+    }
+
+    ::-webkit-scrollbar-corner {
+        background: transparent !important;
+    }
+
+    /* ======================================================================
+       16. ACCESSIBILITY: FOCUS RINGS, REDUCED MOTION, NO-BLUR FALLBACK
+       ====================================================================== */
+    :focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.55) !important;
+        outline-offset: 2px !important;
+        border-radius: 6px !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        nav.navigation,
+        aside.aside,
+        .composerContainer .composer.svelte-nwz8cp,
+        [data-testid="calls:incoming-dialog"],
+        [class*="popover"],
+        [class*="dropdown"] {
+            background-color: rgba(14, 14, 18, 0.94) !important;
+        }
     }
 }
