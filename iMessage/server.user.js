@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         iMessage Dark — Assets, Ringtone, Favicon & Utilities for MAX
-// @namespace    https://github.com/vlsh1x/assets
-// @version      8.1
-// @description  Apple iMessage Liquid Glass suite for web.max.ru: wallpaper, custom call ringtone with fade, favicon & tab title, link favicons, code blocks with copy button
+// @name         iMessage for MAX — Client X
+// @namespace    vlsh1x/assets/iMessage
+// @version      9.0.0
+// @description  iMessage-клиент для MAX: тема + панель настроек (внешний вид, обои, звук, приватность, фишки), анти-телеметрия, кастомные иконки, код-блоки, фавиконы ссылок, свой рингтон.
 // @author       vlsh1x
 // @match        *://web.max.ru/*
 // @match        *://max.ru/*
@@ -11,11 +11,15 @@
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM.deleteValue
 // @connect      cdn.jsdelivr.net
 // @connect      githubusercontent.com
 // @connect      google.com
 // @connect      gstatic.com
 // @connect      duckduckgo.com
+// @connect      *
 // @run-at       document-start
 // ==/UserScript==
 
@@ -30,7 +34,6 @@
     const RAW_BASE = 'https://cdn.jsdelivr.net/gh/vlsh1x/assets@main/';
     const RAW_FALLBACK = 'https://raw.githubusercontent.com/vlsh1x/assets/main/';
 
-    // Каждый ассет: список источников (пробуются по очереди до успеха)
     const ASSETS = {
         wallpaper: {
             urls: [RAW_BASE + '7d7f8dca5fd0fe45850ebd0f23dd6ef5.jpg',
@@ -46,23 +49,95 @@
         }
     };
 
-    const RINGTONE_VOLUME = 0.85;
     const FADE_IN_MS = 320;
     const FADE_OUT_MS = 260;
     const BACKUP_INTERVAL_MS = 1000;
-    const FAVICON_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 дней
+    const FAVICON_TTL_MS = 14 * 24 * 60 * 60 * 1000;
     const FAVICON_CACHE_KEY = 'imax-favcache-v1';
     const FAVICON_CACHE_LIMIT = 120;
+    const SETTINGS_KEY = 'imax-settings-v2';
     const INCOMING_SELECTOR = '[data-testid="calls:incoming-dialog"]';
 
     /* ======================================================================
-       UTILITIES
+       НАСТРОЙКИ (значения по умолчанию + движок)
        ====================================================================== */
-    const log = (...args) => { if (DEBUG) console.log('[iMessage Theme]', ...args); };
-    const warn = (...args) => console.warn('[iMessage Theme]', ...args);
-    const error = (...args) => console.error('[iMessage Theme]', ...args);
+    const DEFAULTS = {
+        // внешний вид
+        accent: '#0A84FF',
+        radius: 18,
+        fontScale: 1,
+        tails: false,
+        animations: true,
+        compact: false,
+        // обои
+        wallpaperMode: 'default',      // default | none | custom
+        wallpaperUrl: '',
+        wallpaperBlur: 0,
+        wallpaperDim: 0.30,
+        // звук
+        ringtoneVolume: 0.85,
+        uiSounds: true,
+        uiSoundsVolume: 0.5,
+        // приватность / защита
+        antiTelemetry: true,
+        privacyBlur: false,
+        forceDark: true,
+        // фишки
+        customFaviconUrl: '',
+        titleText: 'iMessage',
+        codeBlocks: true,
+        linkFavicons: true
+    };
 
-    // GM-совместимый слой: GM_xmlhttpRequest / GM.xmlHttpRequest / fetch
+    let settings = { ...DEFAULTS };
+
+    // GM-хранилище с фолбэком на localStorage
+    const gmGet = (typeof GM_getValue === 'function') ? GM_getValue : null;
+    const gmSet = (typeof GM_setValue === 'function') ? GM_setValue : null;
+
+    function loadSettings() {
+        try {
+            if (gmGet) {
+                const raw = gmGet(SETTINGS_KEY);
+                if (raw) settings = { ...DEFAULTS, ...JSON.parse(raw) };
+            } else {
+                const raw = localStorage.getItem(SETTINGS_KEY);
+                if (raw) settings = { ...DEFAULTS, ...JSON.parse(raw) };
+            }
+        } catch (e) {
+            settings = { ...DEFAULTS };
+        }
+    }
+
+    function saveSettings() {
+        const raw = JSON.stringify(settings);
+        try {
+            if (gmSet) gmSet(SETTINGS_KEY, raw);
+            else localStorage.setItem(SETTINGS_KEY, raw);
+        } catch (e) { /* ignore */ }
+    }
+
+    function setSetting(key, value) {
+        settings[key] = value;
+        saveSettings();
+        applySettings();
+        refreshPanelValues();
+    }
+
+    function resetSettings() {
+        settings = { ...DEFAULTS };
+        saveSettings();
+        applySettings();
+        buildPanelContent();
+    }
+
+    /* ======================================================================
+       УТИЛИТЫ
+       ====================================================================== */
+    const log = (...a) => { if (DEBUG) console.log('[iMessage X]', ...a); };
+    const warn = (...a) => console.warn('[iMessage X]', ...a);
+    const error = (...a) => console.error('[iMessage X]', ...a);
+
     const gmXhr = (() => {
         if (typeof GM_xmlhttpRequest === 'function') return GM_xmlhttpRequest;
         if (typeof GM !== 'undefined' && typeof GM.xmlHttpRequest === 'function') return GM.xmlHttpRequest.bind(GM);
@@ -94,7 +169,6 @@
                     done(reject, e);
                 }
             } else {
-                // Фолбэк без GM (работает для CDN с CORS-заголовками)
                 fetch(url, { cache: 'force-cache' })
                     .then((res) => {
                         if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
@@ -106,7 +180,6 @@
         });
     }
 
-    // Пробует источники по очереди, между попытками — пауза
     async function loadFirstAvailable(urls, retries = 2) {
         let lastErr = null;
         for (let attempt = 0; attempt <= retries; attempt++) {
@@ -125,7 +198,6 @@
         throw lastErr || new Error('Все источники недоступны');
     }
 
-    // Безопасный localStorage (может быть запрещён в приватных режимах)
     const storage = (() => {
         try {
             const t = '__imax_test__';
@@ -142,12 +214,23 @@
 
     function safeSetJSON(key, value) {
         if (!storage) return;
-        try { storage.setItem(key, JSON.stringify(value)); } catch (e) { /* переполнение — игнорируем */ }
+        try { storage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
     }
 
     async function dataUrlToBlobUrl(dataUrl) {
         const blob = await (await fetch(dataUrl)).blob();
         return URL.createObjectURL(blob);
+    }
+
+    // Смешивание hex-цветов: t=0 → a, t=1 → b
+    function mixHex(a, b, t) {
+        const pa = a.replace('#', '');
+        const pb = b.replace('#', '');
+        const na = [0, 2, 4].map((i) => parseInt(pa.slice(i, i + 2), 16));
+        const nb = [0, 2, 4].map((i) => parseInt(pb.slice(i, i + 2), 16));
+        const out = na.map((v, i) => Math.round(v + (nb[i] - v) * t)
+            .toString(16).padStart(2, '0'));
+        return '#' + out.join('');
     }
 
     /* ======================================================================
@@ -159,58 +242,173 @@
     let customAudio = null;
     let isIncomingActive = false;
     let fadeTimer = null;
-    let wallpaperImg = null;
-    const faviconMemCache = new Map(); // domain -> blobUrl | null
+    const faviconMemCache = new Map();
+    let lastOutgoingCount = -1;
+    let lastIncomingCount = -1;
+    let uiAudioCtx = null;
 
     /* ======================================================================
-       WALLPAPER
+       АНТИ-ТЕЛЕМЕТРИЯ
        ====================================================================== */
-    // Хосты для обоев: .background выпилен из нового DOM MAX — пробуем по порядку
-    const WALLPAPER_HOSTS = ['.background', '.history.svelte-3850xr', '.openedChat.svelte-1prjz03', 'main'];
+    const TELEMETRY_RE = /(telemetr|analytics|analytic|metrics?|sentry|appmetrica|mc\.yandex|metrika|googletagmanager|gtag\/js|doubleclick|adsystem|adservice|adsense|amplitude|mixpanel|segment\.(io|com)|crashlytics|flurry|branch\.io|appsflyer|adjust\.com|\/collect\?|\/collect$|\/beacon|\/telemetry|\/tracking|\/statsig|posthog)/i;
+    let blockedCount = 0;
+    const blockedListeners = new Set();
 
-    function applyWallpaper() {
-        if (!wallpaperBlobUrl) return;
-        const root = document.documentElement;
-        if (root.style.getPropertyValue('--custom-wallpaper') === '') {
-            root.style.setProperty('--custom-wallpaper', `url("${wallpaperBlobUrl}")`, 'important');
-        }
+    function isTelemetryUrl(url) {
+        try {
+            if (!url) return false;
+            const u = String(url);
+            if (u.startsWith('blob:') || u.startsWith('data:')) return false;
+            return TELEMETRY_RE.test(u);
+        } catch (e) { return false; }
+    }
 
-        let bg = null;
-        for (const sel of WALLPAPER_HOSTS) {
-            bg = document.querySelector(sel);
-            if (bg) break;
-        }
-        if (!bg) return;
+    function markBlocked(kind, url) {
+        blockedCount++;
+        log('Заблокирован ' + kind + ':', url);
+        blockedListeners.forEach((fn) => { try { fn(blockedCount); } catch (e) { /* ignore */ } });
+    }
 
-        if (!wallpaperImg || !bg.contains(wallpaperImg)) {
-            wallpaperImg = bg.querySelector('#max-custom-wp-img');
-            if (!wallpaperImg) {
-                wallpaperImg = document.createElement('img');
-                wallpaperImg.id = 'max-custom-wp-img';
-                wallpaperImg.alt = '';
-                wallpaperImg.setAttribute('aria-hidden', 'true');
-                wallpaperImg.draggable = false;
-                // absolute внутри хоста: .history имеет position:relative и overflow:hidden,
-                // fixed при отсутствии .background перекрыл бы сайдбар
-                const isAppLayer = bg.classList.contains('background');
-                Object.assign(wallpaperImg.style, {
-                    position: isAppLayer ? 'fixed' : 'absolute',
-                    inset: '0',
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    zIndex: '0',
-                    pointerEvents: 'none'
-                });
-                bg.prepend(wallpaperImg);
+    function installAntiTelemetry() {
+        const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+
+        // fetch
+        const origFetch = win.fetch;
+        win.fetch = function (input, init) {
+            const url = (input && typeof input === 'object' && input.url) ? input.url : input;
+            if (settings.antiTelemetry && isTelemetryUrl(url)) {
+                markBlocked('fetch', url);
+                return Promise.resolve(new Response('', { status: 204, statusText: 'No Content' }));
             }
-            wallpaperImg.src = wallpaperBlobUrl;
-            wallpaperImg.decode && wallpaperImg.decode().catch(() => {});
+            return origFetch.apply(this, arguments);
+        };
+
+        // XMLHttpRequest
+        const origOpen = win.XMLHttpRequest.prototype.open;
+        win.XMLHttpRequest.prototype.open = function (method, url) {
+            if (settings.antiTelemetry && isTelemetryUrl(url)) {
+                markBlocked('xhr', url);
+                this.__imaxBlocked = true;
+                arguments[1] = 'data:text/plain,';
+            }
+            return origOpen.apply(this, arguments);
+        };
+        const origSend = win.XMLHttpRequest.prototype.send;
+        win.XMLHttpRequest.prototype.send = function () {
+            if (this.__imaxBlocked) return;
+            return origSend.apply(this, arguments);
+        };
+
+        // sendBeacon
+        if (navigator.sendBeacon) {
+            const origBeacon = navigator.sendBeacon.bind(navigator);
+            navigator.sendBeacon = function (url) {
+                if (settings.antiTelemetry && isTelemetryUrl(url)) {
+                    markBlocked('beacon', url);
+                    return true;
+                }
+                return origBeacon.apply(navigator, arguments);
+            };
         }
+
+        // WebSocket
+        const OrigWS = win.WebSocket;
+        function PatchedWS(url, protocols) {
+            if (settings.antiTelemetry && isTelemetryUrl(url)) {
+                markBlocked('ws', url);
+                url = 'wss://localhost.invalid/blocked';
+            }
+            if (protocols !== undefined) return new OrigWS(url, protocols);
+            return new OrigWS(url);
+        }
+        PatchedWS.prototype = OrigWS.prototype;
+        PatchedWS.CONNECTING = OrigWS.CONNECTING;
+        PatchedWS.OPEN = OrigWS.OPEN;
+        PatchedWS.CLOSING = OrigWS.CLOSING;
+        PatchedWS.CLOSED = OrigWS.CLOSED;
+        win.WebSocket = PatchedWS;
+
+        // EventSource
+        if (win.EventSource) {
+            const OrigES = win.EventSource;
+            function PatchedES(url, cfg) {
+                if (settings.antiTelemetry && isTelemetryUrl(url)) {
+                    markBlocked('sse', url);
+                    url = 'https://localhost.invalid/blocked';
+                }
+                return new OrigES(url, cfg);
+            }
+            PatchedES.prototype = OrigES.prototype;
+            PatchedES.CONNECTING = OrigES.CONNECTING;
+            PatchedES.OPEN = OrigES.OPEN;
+            PatchedES.CLOSED = OrigES.CLOSED;
+            win.EventSource = PatchedES;
+        }
+
+        log('Анти-телеметрия установлена');
     }
 
     /* ======================================================================
-       FAVICON & TAB TITLE
+       ПРИМЕНЕНИЕ НАСТРОЕК ТЕМЫ (CSS-переменные --imx-* + классы)
+       ====================================================================== */
+    function applySettings() {
+        const root = document.documentElement;
+        const accent = /^#[0-9a-fA-F]{6}$/.test(settings.accent) ? settings.accent : DEFAULTS.accent;
+
+        root.style.setProperty('--imx-accent', accent);
+        root.style.setProperty('--imx-accent-soft', mixHex(accent, '#FFFFFF', 0.52));
+        root.style.setProperty('--imx-accent-deep', mixHex(accent, '#001233', 0.30));
+        root.style.setProperty('--imx-radius', settings.radius + 'px');
+        root.style.setProperty('--imx-font-scale', String(settings.fontScale));
+        root.style.setProperty('--imx-wallpaper-blur', settings.wallpaperBlur + 'px');
+        root.style.setProperty('--imx-wallpaper-dim', String(settings.wallpaperDim));
+
+        root.classList.toggle('imx-tails', !!settings.tails);
+        root.classList.toggle('imx-privacy', !!settings.privacyBlur);
+        root.classList.toggle('imx-noanim', !settings.animations);
+        root.classList.toggle('imx-compact', !!settings.compact);
+
+        if (settings.forceDark) {
+            root.setAttribute('data-color-scheme', 'dark');
+        }
+        applyWallpaper();
+        applyFaviconAndTitle();
+    }
+
+    /* ======================================================================
+       ОБОИ
+       ====================================================================== */
+    function applyWallpaper() {
+        const root = document.documentElement;
+        if (wallpaperBlobUrl) {
+            root.style.setProperty('--imx-wallpaper', `url("${wallpaperBlobUrl}")`);
+        } else if (settings.wallpaperMode === 'none') {
+            root.style.setProperty('--imx-wallpaper', 'none');
+        }
+    }
+
+    async function resolveWallpaper() {
+        if (settings.wallpaperMode === 'custom' && settings.wallpaperUrl) {
+            try {
+                wallpaperBlobUrl = await fetchAsBlobUrl(settings.wallpaperUrl);
+            } catch (e) {
+                warn('Кастомные обои не загрузились:', e.message);
+                wallpaperBlobUrl = '';
+            }
+        } else if (settings.wallpaperMode === 'none') {
+            wallpaperBlobUrl = '';
+        } else {
+            try {
+                wallpaperBlobUrl = await loadFirstAvailable(ASSETS.wallpaper.urls, 1);
+            } catch (e) {
+                wallpaperBlobUrl = '';
+            }
+        }
+        applyWallpaper();
+    }
+
+    /* ======================================================================
+       FAVICON & ЗАГОЛОВОК
        ====================================================================== */
     function extractUnreadCount(title) {
         const leading = title.match(/^\((\d+)\)\s*/);
@@ -221,21 +419,22 @@
     }
 
     function applyFaviconAndTitle() {
-        // Заголовок: "(N) iMessage" или "iMessage"
+        const label = settings.titleText || DEFAULTS.titleText;
         const unread = extractUnreadCount(document.title);
-        const targetTitle = unread ? `(${unread.count}) iMessage` : 'iMessage';
+        const targetTitle = unread ? `(${unread.count}) ${label}` : label;
         if (document.title !== targetTitle) {
             document.title = targetTitle;
         }
 
-        if (!faviconBlobUrl || !document.head) return;
-        document.documentElement.style.setProperty('--custom-header-icon', `url("${faviconBlobUrl}")`, 'important');
+        const iconSrc = customFaviconBlobUrl || faviconBlobUrl;
+        if (!iconSrc || !document.head) return;
+        document.documentElement.style.setProperty('--custom-header-icon', `url("${iconSrc}")`, 'important');
 
         const links = document.querySelectorAll("link[rel*='icon']");
         if (links.length > 0) {
             links.forEach((link) => {
-                if (link.href !== faviconBlobUrl) {
-                    link.href = faviconBlobUrl;
+                if (link.href !== iconSrc) {
+                    link.href = iconSrc;
                     link.type = 'image/png';
                 }
             });
@@ -243,35 +442,114 @@
             const newLink = document.createElement('link');
             newLink.rel = 'icon';
             newLink.type = 'image/png';
-            newLink.href = faviconBlobUrl;
+            newLink.href = iconSrc;
             document.head.appendChild(newLink);
         }
     }
 
+    let customFaviconBlobUrl = '';
+
+    async function resolveCustomFavicon() {
+        if (!settings.customFaviconUrl) { customFaviconBlobUrl = ''; return; }
+        try {
+            customFaviconBlobUrl = await fetchAsBlobUrl(settings.customFaviconUrl);
+        } catch (e) {
+            warn('Кастомная иконка не загрузилась:', e.message);
+            customFaviconBlobUrl = '';
+        }
+        applyFaviconAndTitle();
+    }
+
     /* ======================================================================
-       ASSET LOADING (с ретраями)
+       ЗАГРУЗКА АССЕТОВ
        ====================================================================== */
     async function loadAssets() {
         try {
-            const [wp, ring, fav] = await Promise.all([
-                loadFirstAvailable(ASSETS.wallpaper.urls),
+            const [ring, fav] = await Promise.all([
                 loadFirstAvailable(ASSETS.ringtone.urls),
                 loadFirstAvailable(ASSETS.favicon.urls)
             ]);
-            wallpaperBlobUrl = wp;
             ringtoneBlobUrl = ring;
             faviconBlobUrl = fav;
-            log('Все ассеты загружены');
-            applyWallpaper();
+            log('Ассеты загружены');
             applyFaviconAndTitle();
         } catch (err) {
             error('Ошибка загрузки ассетов, повтор через 8 секунд:', err);
             setTimeout(loadAssets, 8000);
         }
+        await resolveWallpaper();
     }
 
     /* ======================================================================
-       LINK FAVICONS (с кэшем в localStorage и DDG-фолбэком)
+       ЗВУКИ ИНТЕРФЕЙСА (WebAudio-синтез)
+       ====================================================================== */
+    function ensureUIAudio() {
+        if (!uiAudioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            uiAudioCtx = new Ctx();
+        }
+        if (uiAudioCtx.state === 'suspended') uiAudioCtx.resume().catch(() => {});
+        return uiAudioCtx;
+    }
+
+    function tone(ctx, freq, when, dur, vol, type = 'sine', glideTo = null) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, when);
+        if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, when + dur);
+        gain.gain.setValueAtTime(0, when);
+        gain.gain.linearRampToValueAtTime(vol, when + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(when);
+        osc.stop(when + dur + 0.02);
+    }
+
+    function playUISound(kind) {
+        if (!settings.uiSounds) return;
+        const ctx = ensureUIAudio();
+        if (!ctx) return;
+        const v = Math.max(0, Math.min(1, settings.uiSoundsVolume)) * 0.35;
+        const t = ctx.currentTime + 0.01;
+        try {
+            if (kind === 'send') {
+                tone(ctx, 1240, t, 0.09, v, 'sine', 830);
+            } else if (kind === 'receive') {
+                tone(ctx, 660, t, 0.10, v, 'sine');
+                tone(ctx, 880, t + 0.10, 0.12, v, 'sine');
+            } else if (kind === 'toggle') {
+                tone(ctx, 980, t, 0.06, v * 0.8, 'triangle');
+            }
+        } catch (e) { /* ignore */ }
+    }
+
+    function countBubbles() {
+        let outgoing = 0;
+        let incoming = 0;
+        document.querySelectorAll('[data-bubbles-variant="outgoing"]').forEach((el) => {
+            if (el.querySelector('.bubble')) outgoing++;
+        });
+        document.querySelectorAll('[data-bubbles-variant="incoming"]').forEach((el) => {
+            if (el.querySelector('.bubble')) incoming++;
+        });
+        return { outgoing, incoming };
+    }
+
+    function checkMessageSounds() {
+        if (!settings.uiSounds) { lastOutgoingCount = lastIncomingCount = -1; return; }
+        const { outgoing, incoming } = countBubbles();
+        if (lastOutgoingCount >= 0 && lastIncomingCount >= 0) {
+            if (outgoing > lastOutgoingCount) playUISound('send');
+            else if (incoming > lastIncomingCount) playUISound('receive');
+        }
+        lastOutgoingCount = outgoing;
+        lastIncomingCount = incoming;
+    }
+
+    /* ======================================================================
+       ФАВИКОНЫ ССЫЛОК
        ====================================================================== */
     function readFaviconDiskCache() {
         const data = safeGetJSON(FAVICON_CACHE_KEY);
@@ -279,7 +557,6 @@
     }
 
     function writeFaviconDiskCache(cache) {
-        // Чистим просроченные и ограничиваем размер
         const now = Date.now();
         const entries = Object.entries(cache)
             .filter(([, v]) => v && v.t && (now - v.t) < FAVICON_TTL_MS)
@@ -291,7 +568,6 @@
     async function getFaviconBlob(domain) {
         if (faviconMemCache.has(domain)) return faviconMemCache.get(domain);
 
-        // 1. Дисковый кэш (data URL)
         const disk = readFaviconDiskCache();
         const cached = disk[domain];
         if (cached && cached.d && (Date.now() - cached.t) < FAVICON_TTL_MS) {
@@ -299,10 +575,9 @@
                 const blobUrl = await dataUrlToBlobUrl(cached.d);
                 faviconMemCache.set(domain, blobUrl);
                 return blobUrl;
-            } catch (e) { /* кэш повреждён — идём в сеть */ }
+            } catch (e) { /* идём в сеть */ }
         }
 
-        // 2. Сеть: Google S2, затем DuckDuckGo
         const sources = [
             `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`,
             `https://icons.duckduckgo.com/ip3/${domain}.ico`
@@ -311,7 +586,6 @@
             try {
                 const blobUrl = await fetchAsBlobUrl(url, 8000);
                 faviconMemCache.set(domain, blobUrl);
-                // Сохраняем как data URL в кэш
                 try {
                     const res = await fetch(blobUrl);
                     const blob = await res.blob();
@@ -327,7 +601,7 @@
                     }
                 } catch (e) { /* кэш не критичен */ }
                 return blobUrl;
-            } catch (e) { /* пробуем следующий источник */ }
+            } catch (e) { /* следующий источник */ }
         }
 
         faviconMemCache.set(domain, null);
@@ -335,7 +609,7 @@
     }
 
     function enhanceLinks(root = document.body) {
-        if (!root || !root.querySelectorAll) return;
+        if (!settings.linkFavicons || !root || !root.querySelectorAll) return;
         const links = root.querySelectorAll('.bubbleContent a[href^="http"]');
 
         links.forEach(async (link) => {
@@ -376,8 +650,12 @@
     }
 
     /* ======================================================================
-       RINGTONE (с плавным появлением/затуханием)
+       РИНГТОН
        ====================================================================== */
+    function ringtoneVolume() {
+        return Math.max(0, Math.min(1, settings.ringtoneVolume));
+    }
+
     function fadeIn(audio, targetVolume, durationMs) {
         stopFades();
         const startVolume = 0;
@@ -404,7 +682,7 @@
             } else {
                 audio.pause();
                 audio.currentTime = 0;
-                audio.volume = RINGTONE_VOLUME;
+                audio.volume = ringtoneVolume();
             }
         };
         fadeTimer = requestAnimationFrame(step);
@@ -418,11 +696,12 @@
     }
 
     function startCustomRingtone() {
-        if (!ringtoneBlobUrl) return;
+        const src = ringtoneBlobUrl;
+        if (!src) return;
         try {
-            if (!customAudio || customAudio.src !== ringtoneBlobUrl) {
+            if (!customAudio || customAudio.src !== src) {
                 if (customAudio) { customAudio.pause(); }
-                customAudio = new Audio(ringtoneBlobUrl);
+                customAudio = new Audio(src);
                 customAudio.loop = true;
                 customAudio.volume = 0;
             }
@@ -431,7 +710,7 @@
             const playPromise = customAudio.play();
             if (playPromise && playPromise.catch) {
                 playPromise
-                    .then(() => fadeIn(customAudio, RINGTONE_VOLUME, FADE_IN_MS))
+                    .then(() => fadeIn(customAudio, ringtoneVolume(), FADE_IN_MS))
                     .catch((err) => {
                         log('Автовоспроизведение заблокировано, жду жест пользователя:', err && err.name);
                         armAutoplayRecovery();
@@ -449,7 +728,6 @@
         }
     }
 
-    // Если браузер заблокировал autoplay — запускаем рингтон после первого клика/клавиши
     let autoplayRecoveryArmed = false;
     function armAutoplayRecovery() {
         if (autoplayRecoveryArmed || !isIncomingActive || !customAudio) return;
@@ -460,7 +738,7 @@
             autoplayRecoveryArmed = false;
             if (isIncomingActive && customAudio) {
                 customAudio.play()
-                    .then(() => fadeIn(customAudio, RINGTONE_VOLUME, FADE_IN_MS))
+                    .then(() => fadeIn(customAudio, ringtoneVolume(), FADE_IN_MS))
                     .catch(() => {});
             }
         };
@@ -469,7 +747,7 @@
     }
 
     /* ======================================================================
-       INCOMING CALL DETECTION
+       ВХОДЯЩИЙ ЗВОНОК — ДЕТЕКЦИЯ
        ====================================================================== */
     function isElementVisible(el) {
         if (!el) return false;
@@ -478,14 +756,12 @@
                 return el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: false, checkDisplayNone: true });
             } catch (e) { /* фолбэк ниже */ }
         }
-        // offsetParent === null у position:fixed — проверяем клиентские прямоугольники
         if (el.getClientRects().length === 0) return false;
         const cs = getComputedStyle(el);
         return cs.display !== 'none' && cs.visibility !== 'hidden';
     }
 
     function pauseForeignMedia() {
-        // Глушим уже играющие медиа при входящем звонке (не наш рингтон)
         document.querySelectorAll('video, audio').forEach((m) => {
             if (m === customAudio) return;
             try {
@@ -510,7 +786,7 @@
     }
 
     /* ======================================================================
-       SILENCE NATIVE RINGTONE (WebAudio + Media elements)
+       ЗАГЛУШКА РОДНОГО РИНГТОНА (WebAudio + media elements)
        ====================================================================== */
     const pageWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
@@ -540,10 +816,8 @@
     };
 
     /* ======================================================================
-       CODE BLOCKS (``` fences, язык, кнопка копирования)
+       КОД-БЛОКИ
        ====================================================================== */
-    // Язык распознаётся только если после него есть перенос строки,
-    // поэтому инлайн-конструкции вида ```foo``` считаются кодом
     const FENCE_RE = /```(?:([a-zA-Z0-9_+\-#.]*)[ \t]*\r?\n)?([\s\S]*?)```/g;
 
     function parseCodeSegments(raw) {
@@ -569,7 +843,6 @@
             await navigator.clipboard.writeText(text);
             return true;
         } catch (e) {
-            // Фолбэк для не-secure контекста
             try {
                 const ta = document.createElement('textarea');
                 ta.value = text;
@@ -586,13 +859,12 @@
     }
 
     function enhanceCodeBlocks(root = document.body) {
-        if (!root || !root.querySelectorAll) return;
+        if (!settings.codeBlocks || !root || !root.querySelectorAll) return;
 
         const textNodes = root.querySelectorAll('.bubbleContent .text, .bubbleContent [class*="text"]');
 
         textNodes.forEach((el) => {
             if (el.dataset.codeParsed === '1' || el.querySelector('.max-code-wrapper')) return;
-            // Не трогаем элементы, где есть «богатый» контент — иначе потеряем ссылки/картинки
             if (el.querySelector('a[href], img, video, audio, iframe, button, table')) return;
             const raw = el.innerText || '';
             if (!raw.includes('```')) return;
@@ -637,6 +909,401 @@
     }
 
     /* ======================================================================
+       ПАНЕЛЬ НАСТРОЕК (Shadow DOM, стиль клиента)
+       ====================================================================== */
+    let panelHost = null;
+    let panelShadow = null;
+    let panelOpen = false;
+    let activeTab = 'look';
+
+    const ACCENT_PRESETS = ['#0A84FF', '#5E5CE6', '#BF5AF2', '#FF375F', '#FF9F0A', '#30D158', '#64D2FF', '#AC8E68'];
+    const WALLPAPER_PRESETS = [
+        { label: 'Тема по умолчанию', mode: 'default' },
+        { label: 'Без обоев (чистый тёмный)', mode: 'none' }
+    ];
+
+    function buildPanelHost() {
+        if (panelHost) return;
+        panelHost = document.createElement('div');
+        panelHost.id = 'imx-root';
+        panelHost.style.cssText = 'all: initial; position: fixed; z-index: 2147483600; pointer-events: none;';
+        panelShadow = panelHost.attachShadow({ mode: 'open' });
+        panelShadow.innerHTML = `
+            <style>${panelCSS()}</style>
+            <div id="fab" title="Настройки iMessage (Ctrl+Alt+Z)">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                    <circle cx="12" cy="12" r="3.2"></circle>
+                    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08A1.7 1.7 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path>
+                </svg>
+                <span id="fab-badge" hidden></span>
+            </div>
+            <div id="panel" hidden>
+                <header>
+                    <div class="title">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3C6.9 3 2.8 6.4 2.8 10.6c0 2.4 1.3 4.5 3.4 5.9-.1 1.2-.6 2.3-1.5 3.2-.3.3-.1.8.3.8 1.9 0 3.6-.7 4.9-1.7.7.1 1.4.2 2.1.2 5.1 0 9.2-3.4 9.2-7.6S17.1 3 12 3z"/></svg>
+                        <span>iMessage — настройки</span>
+                    </div>
+                    <button id="panel-close" title="Закрыть">✕</button>
+                </header>
+                <div class="body">
+                    <nav id="tabs"></nav>
+                    <div id="tab-content"></div>
+                </div>
+                <footer>Client X · v9.0.0 · <span id="blocked-inline"></span></footer>
+            </div>
+        `;
+        document.documentElement.appendChild(panelHost);
+
+        panelShadow.getElementById('fab').addEventListener('click', togglePanel);
+        panelShadow.getElementById('panel-close').addEventListener('click', togglePanel);
+
+        const tabs = [
+            { id: 'look', label: 'Вид' },
+            { id: 'wall', label: 'Обои' },
+            { id: 'sound', label: 'Звук' },
+            { id: 'privacy', label: 'Защита' },
+            { id: 'extras', label: 'Фишки' },
+            { id: 'about', label: 'О теме' }
+        ];
+        const nav = panelShadow.getElementById('tabs');
+        tabs.forEach((t) => {
+            const b = document.createElement('button');
+            b.textContent = t.label;
+            b.dataset.tab = t.id;
+            b.addEventListener('click', () => { activeTab = t.id; buildPanelContent(); playUISound('toggle'); });
+            nav.appendChild(b);
+        });
+    }
+
+    function panelCSS() {
+        return `
+            * { box-sizing: border-box; }
+            #fab {
+                all: unset; pointer-events: auto; cursor: pointer;
+                position: absolute; right: 18px; bottom: 18px;
+                width: 46px; height: 46px; border-radius: 50%;
+                display: flex; align-items: center; justify-content: center;
+                background: rgba(28, 28, 34, 0.82); color: #F5F5F7;
+                border: 1px solid rgba(255,255,255,0.14);
+                backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+                box-shadow: 0 10px 30px -8px rgba(0,0,0,0.6);
+                transition: transform .15s ease, background .15s ease;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            }
+            #fab:hover { transform: scale(1.08); background: rgba(40, 40, 48, 0.9); }
+            #fab-badge {
+                position: absolute; top: -4px; right: -4px;
+                background: #FF453A; color: #fff; font-size: 10px; font-weight: 700;
+                min-width: 17px; height: 17px; border-radius: 999px;
+                display: flex; align-items: center; justify-content: center; padding: 0 4px;
+            }
+            #panel {
+                all: initial; pointer-events: auto;
+                position: absolute; right: 18px; bottom: 74px;
+                width: 420px; max-width: calc(100vw - 36px);
+                max-height: calc(100vh - 110px);
+                display: flex; flex-direction: column;
+                font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+                background: rgba(22, 22, 28, 0.86); color: #F5F5F7;
+                border: 1px solid rgba(255,255,255,0.14);
+                border-radius: 18px;
+                backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5);
+                box-shadow: 0 30px 90px -20px rgba(0,0,0,0.8);
+                animation: imx-slide .22s cubic-bezier(.2,.9,.3,1.15) both;
+            }
+            @keyframes imx-slide { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+            #panel header {
+                display: flex; align-items: center; justify-content: space-between;
+                padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.09);
+            }
+            #panel header .title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+            #panel-close {
+                all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 50%;
+                display: flex; align-items: center; justify-content: center;
+                background: rgba(255,255,255,0.10); font-size: 12px;
+            }
+            #panel-close:hover { background: rgba(255,255,255,0.2); }
+            .body { display: flex; overflow: hidden; flex: 1; min-height: 0; }
+            #tabs { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; border-right: 1px solid rgba(255,255,255,0.09); min-width: 86px; }
+            #tabs button {
+                all: unset; cursor: pointer; padding: 7px 10px; border-radius: 9px;
+                font-size: 12.5px; color: rgba(245,245,247,0.7); text-align: left;
+            }
+            #tabs button:hover { background: rgba(255,255,255,0.08); color: #fff; }
+            #tabs button.active { background: var(--imx-accent, #0A84FF); color: #fff; font-weight: 600; }
+            #tab-content { flex: 1; overflow-y: auto; padding: 14px 16px 18px; font-size: 13px; }
+            #tab-content::-webkit-scrollbar { width: 6px; }
+            #tab-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 999px; }
+            .sec { margin-bottom: 16px; }
+            .sec h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: rgba(245,245,247,0.45); font-weight: 700; }
+            .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; }
+            .row label { flex: 1; color: rgba(245,245,247,0.92); }
+            .row .hint { font-size: 11px; color: rgba(245,245,247,0.4); margin-top: 2px; }
+            .sw { position: relative; width: 44px; height: 26px; flex-shrink: 0; cursor: pointer; }
+            .sw input { display: none; }
+            .sw i {
+                position: absolute; inset: 0; border-radius: 999px;
+                background: rgba(255,255,255,0.16); transition: background .18s ease;
+            }
+            .sw i::after {
+                content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+                background: #fff; border-radius: 50%; transition: transform .18s ease;
+                box-shadow: 0 1px 3px rgba(0,0,0,.4);
+            }
+            .sw input:checked + i { background: var(--imx-accent, #0A84FF); }
+            .sw input:checked + i::after { transform: translateX(18px); }
+            input[type="range"] { width: 130px; accent-color: var(--imx-accent, #0A84FF); }
+            .val { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: rgba(245,245,247,0.6); font-size: 12px; }
+            .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+            .swatch {
+                width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+                border: 2px solid transparent; transition: transform .12s ease, border-color .12s ease;
+            }
+            .swatch:hover { transform: scale(1.12); }
+            .swatch.active { border-color: #fff; }
+            input[type="color"] { width: 30px; height: 26px; border: none; background: none; cursor: pointer; padding: 0; }
+            input[type="text"] {
+                all: unset; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.12);
+                border-radius: 8px; padding: 6px 9px; color: #F5F5F7; font-size: 12px;
+                width: 100%; font-family: inherit;
+            }
+            input[type="text"]:focus { border-color: var(--imx-accent, #0A84FF); }
+            .btn {
+                all: unset; cursor: pointer; display: inline-block; text-align: center;
+                background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.14);
+                border-radius: 9px; padding: 6px 12px; font-size: 12.5px; color: #F5F5F7;
+                transition: background .15s ease;
+            }
+            .btn:hover { background: rgba(255,255,255,0.18); }
+            .btn.primary { background: var(--imx-accent, #0A84FF); border-color: transparent; color: #fff; font-weight: 600; }
+            .btn.danger { background: rgba(255,69,58,0.16); border-color: rgba(255,69,58,0.4); color: #FF9a93; }
+            .wpopts { display: flex; flex-direction: column; gap: 6px; }
+            .wpopt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; cursor: pointer; background: rgba(255,255,255,0.06); border: 1px solid transparent; }
+            .wpopt:hover { background: rgba(255,255,255,0.10); }
+            .wpopt.active { border-color: var(--imx-accent, #0A84FF); background: color-mix(in srgb, var(--imx-accent, #0A84FF) 18%, transparent); }
+            textarea {
+                all: unset; width: 100%; min-height: 70px; background: rgba(255,255,255,0.07);
+                border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 8px;
+                font-size: 11px; font-family: ui-monospace, monospace; color: rgba(245,245,247,0.8);
+            }
+            footer { padding: 9px 16px; border-top: 1px solid rgba(255,255,255,0.09); font-size: 11px; color: rgba(245,245,247,0.45); }
+            .stat { display: flex; gap: 8px; align-items: baseline; }
+            .stat b { font-size: 20px; color: var(--imx-accent, #0A84FF); }
+            .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; color: rgba(245,245,247,0.7); }
+            .kv b { color: #F5F5F7; }
+        `;
+    }
+
+    function el(html) {
+        const t = document.createElement('template');
+        t.innerHTML = html.trim();
+        return t.content.firstElementChild;
+    }
+
+    function mkToggle(label, key, hint) {
+        const row = el(`<div class="row"><div style="flex:1"><label>${label}</label>${hint ? `<div class="hint">${hint}</div>` : ''}</div>
+            <span class="sw"><input type="checkbox" data-key="${key}" ${settings[key] ? 'checked' : ''}><i></i></span></div>`);
+        row.querySelector('input').addEventListener('change', (e) => setSetting(key, e.target.checked));
+        return row;
+    }
+
+    function mkSlider(label, key, min, max, step, unit) {
+        const row = el(`<div class="row"><label>${label}</label>
+            <input type="range" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${settings[key]}">
+            <span class="val">${settings[key]}${unit || ''}</span></div>`);
+        const input = row.querySelector('input');
+        const val = row.querySelector('.val');
+        input.addEventListener('input', () => {
+            const v = parseFloat(input.value);
+            val.textContent = v + (unit || '');
+            settings[key] = v;
+            saveSettings();
+            applySettings();
+        });
+        input.addEventListener('change', () => setSetting(key, parseFloat(input.value)));
+        return row;
+    }
+
+    function mkText(label, key, placeholder) {
+        const row = el(`<div class="row" style="flex-direction:column;align-items:stretch;gap:6px">
+            <label>${label}</label>
+            <input type="text" data-key="${key}" placeholder="${placeholder || ''}" value="${settings[key] || ''}"></div>`);
+        const input = row.querySelector('input');
+        input.addEventListener('change', () => setSetting(key, input.value.trim()));
+        return row;
+    }
+
+    function buildPanelContent() {
+        if (!panelShadow) return;
+        const nav = panelShadow.getElementById('tabs');
+        nav.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
+        const c = panelShadow.getElementById('tab-content');
+        c.innerHTML = '';
+
+        if (activeTab === 'look') {
+            c.appendChild(el('<div class="sec"><h4>Акцентный цвет</h4></div>'));
+            const sw = el('<div class="swatches"></div>');
+            ACCENT_PRESETS.forEach((col) => {
+                const s = el(`<span class="swatch ${settings.accent.toLowerCase() === col.toLowerCase() ? 'active' : ''}" style="background:${col}" title="${col}"></span>`);
+                s.addEventListener('click', () => { setSetting('accent', col); buildPanelContent(); playUISound('toggle'); });
+                sw.appendChild(s);
+            });
+            const picker = el('<input type="color" title="Свой цвет" value="' + settings.accent + '">');
+            picker.addEventListener('input', () => setSetting('accent', picker.value));
+            sw.appendChild(picker);
+            c.appendChild(sw);
+
+            const g = el('<div class="sec"><h4>Геометрия и текст</h4></div>');
+            g.appendChild(mkSlider('Радиус пузырей', 'radius', 8, 26, 1, 'px'));
+            g.appendChild(mkSlider('Размер текста', 'fontScale', 0.85, 1.35, 0.05, '×'));
+            g.appendChild(mkToggle('Хвостики пузырей (iMessage)', 'tails', 'Уголок на последнем пузыре группы'));
+            g.appendChild(mkToggle('Компактный режим', 'compact'));
+            g.appendChild(mkToggle('Анимации', 'animations'));
+            c.appendChild(g);
+        }
+
+        if (activeTab === 'wall') {
+            const g = el('<div class="sec"><h4>Обои чата</h4></div>');
+            const opts = el('<div class="wpopts"></div>');
+            WALLPAPER_PRESETS.forEach((p) => {
+                const o = el(`<div class="wpopt ${settings.wallpaperMode === p.mode ? 'active' : ''}">${p.label}</div>`);
+                o.addEventListener('click', () => { setSetting('wallpaperMode', p.mode); resolveWallpaper(); buildPanelContent(); });
+                opts.appendChild(o);
+            });
+            const custom = el(`<div class="wpopt ${settings.wallpaperMode === 'custom' ? 'active' : ''}">Своя картинка по ссылке</div>`);
+            custom.addEventListener('click', () => { setSetting('wallpaperMode', 'custom'); resolveWallpaper(); buildPanelContent(); });
+            opts.appendChild(custom);
+            g.appendChild(opts);
+            c.appendChild(g);
+
+            const u = el('<div class="sec"><h4>Ссылка на картинку</h4></div>');
+            u.appendChild(mkText('', 'wallpaperUrl', 'https://... .jpg / .png'));
+            u.querySelector('input').addEventListener('change', () => { resolveWallpaper(); });
+            c.appendChild(u);
+
+            const b = el('<div class="sec"><h4>Обработка</h4></div>');
+            b.appendChild(mkSlider('Размытие', 'wallpaperBlur', 0, 30, 1, 'px'));
+            b.appendChild(mkSlider('Затемнение', 'wallpaperDim', 0, 0.8, 0.05, ''));
+            c.appendChild(b);
+        }
+
+        if (activeTab === 'sound') {
+            const g = el('<div class="sec"><h4>Рингтон звонка</h4></div>');
+            g.appendChild(mkSlider('Громкость', 'ringtoneVolume', 0, 1, 0.05, ''));
+            const test = el('<div class="row"><button class="btn primary" id="test-ring">▶ Проверить рингтон</button></div>');
+            test.querySelector('#test-ring').addEventListener('click', () => {
+                if (isIncomingActive) return;
+                const prev = isIncomingActive;
+                isIncomingActive = true;
+                startCustomRingtone();
+                setTimeout(() => {
+                    isIncomingActive = prev;
+                    stopCustomRingtone();
+                }, 3000);
+            });
+            g.appendChild(test);
+            c.appendChild(g);
+
+            const u = el('<div class="sec"><h4>Звуки интерфейса</h4></div>');
+            u.appendChild(mkToggle('Звуки отправки/получения', 'uiSounds', 'Лёгкие iMessage-попы'));
+            u.appendChild(mkSlider('Громкость звуков UI', 'uiSoundsVolume', 0, 1, 0.05, ''));
+            c.appendChild(u);
+        }
+
+        if (activeTab === 'privacy') {
+            const g = el('<div class="sec"><h4>Анти-телеметрия</h4></div>');
+            g.appendChild(mkToggle('Блокировать трекеры и аналитику', 'antiTelemetry', 'fetch, XHR, WebSocket, sendBeacon, SSE'));
+            const stat = el(`<div class="stat" style="padding:8px 0 2px"><b>${blockedCount}</b><span>трекинговых запросов заблокировано</span></div>`);
+            g.appendChild(stat);
+            c.appendChild(g);
+
+            const p = el('<div class="sec"><h4>Приватность</h4></div>');
+            p.appendChild(mkToggle('Скрывать содержимое (blur)', 'privacyBlur', 'Имена, аватарки, сообщения размыты, пока курсор вне окна'));
+            p.appendChild(mkToggle('Принудительно тёмная схема', 'forceDark', 'Даже если MAX переключён на светлую тему'));
+            c.appendChild(p);
+        }
+
+        if (activeTab === 'extras') {
+            const i = el('<div class="sec"><h4>Иконка и заголовок</h4></div>');
+            i.appendChild(mkText('Ссылка на свою иконку вкладки', 'customFaviconUrl', 'https://... .png'));
+            const favIn = i.querySelector('input');
+            favIn.addEventListener('change', () => { resolveCustomFavicon(); });
+            i.appendChild(mkText('Текст заголовка вкладки', 'titleText', 'iMessage'));
+            c.appendChild(i);
+
+            const f = el('<div class="sec"><h4>Форматирование</h4></div>');
+            f.appendChild(mkToggle('Код-блоки ``` с кнопкой «Копировать»', 'codeBlocks'));
+            f.appendChild(mkToggle('Фавиконы в ссылках', 'linkFavicons'));
+            c.appendChild(f);
+        }
+
+        if (activeTab === 'about') {
+            const a = el(`<div class="sec"><h4>iMessage for MAX — Client X</h4>
+                <div class="kv">
+                    <b>Версия:</b><span>9.0.0</span>
+                    <b>Тема:</b><span>CSS v6.0.0 (Stylus)</span>
+                    <b>Заблокировано:</b><span id="blocked-big">${blockedCount}</span>
+                </div>
+                <p class="hint" style="margin-top:10px">Горячая клавиша панели: Ctrl+Alt+Z. Все настройки хранятся локально.</p>
+            </div>`);
+            c.appendChild(a);
+
+            const x = el('<div class="sec"><h4>Экспорт / импорт настроек</h4></div>');
+            const ta = document.createElement('textarea');
+            ta.value = JSON.stringify(settings, null, 1);
+            x.appendChild(ta);
+            const btns = el('<div class="row" style="gap:8px"><button class="btn" id="exp">Копировать</button><button class="btn" id="imp">Применить из поля</button><button class="btn danger" id="rst">Сбросить всё</button></div>');
+            btns.querySelector('#exp').addEventListener('click', async () => {
+                ta.value = JSON.stringify(settings, null, 1);
+                await copyText(ta.value);
+                btns.querySelector('#exp').textContent = 'Скопировано ✓';
+                setTimeout(() => { btns.querySelector('#exp').textContent = 'Копировать'; }, 1500);
+            });
+            btns.querySelector('#imp').addEventListener('click', () => {
+                try {
+                    settings = { ...DEFAULTS, ...JSON.parse(ta.value) };
+                    saveSettings();
+                    applySettings();
+                    resolveWallpaper();
+                    resolveCustomFavicon();
+                    buildPanelContent();
+                } catch (e) { alert('Некорректный JSON'); }
+            });
+            btns.querySelector('#rst').addEventListener('click', () => {
+                if (confirm('Сбросить все настройки темы?')) resetSettings();
+            });
+            x.appendChild(btns);
+            c.appendChild(x);
+        }
+
+        const inline = panelShadow.getElementById('blocked-inline');
+        if (inline) inline.textContent = `заблокировано трекеров: ${blockedCount}`;
+    }
+
+    function refreshPanelValues() {
+        const inline = panelShadow && panelShadow.getElementById('blocked-inline');
+        if (inline) inline.textContent = `заблокировано трекеров: ${blockedCount}`;
+        const big = panelShadow && panelShadow.getElementById('blocked-big');
+        if (big) big.textContent = String(blockedCount);
+        const badge = panelShadow && panelShadow.getElementById('fab-badge');
+        if (badge && blockedCount > 0) {
+            badge.hidden = false;
+            badge.textContent = blockedCount > 99 ? '99+' : String(blockedCount);
+        }
+    }
+
+    function togglePanel() {
+        buildPanelHost();
+        panelOpen = !panelOpen;
+        const panel = panelShadow.getElementById('panel');
+        panel.hidden = !panelOpen;
+        if (panelOpen) buildPanelContent();
+        playUISound('toggle');
+    }
+
+    blockedListeners.add(() => refreshPanelValues());
+
+    /* ======================================================================
        OBSERVERS & STARTUP
        ====================================================================== */
     function startObservers() {
@@ -644,20 +1311,22 @@
             requestAnimationFrame(startObservers);
             return;
         }
-        applyWallpaper();
-        applyFaviconAndTitle();
+        applySettings();
+        buildPanelHost();
         enhanceLinks();
         enhanceCodeBlocks();
 
-        // rAF-батчинг: обрабатываем мутации один раз на кадр, а не на каждую
         const pendingNodes = new Set();
         let scheduled = false;
 
         function processPending() {
             scheduled = false;
-            applyWallpaper();
             applyFaviconAndTitle();
             checkIncomingDialog();
+            checkMessageSounds();
+            if (settings.forceDark) {
+                document.documentElement.setAttribute('data-color-scheme', 'dark');
+            }
             if (pendingNodes.size) {
                 for (const node of pendingNodes) {
                     if (node && node.nodeType === 1 && document.contains(node)) {
@@ -686,13 +1355,11 @@
         });
         observer.observe(document.documentElement, { childList: true, subtree: true });
 
-        // Страховочный цикл: дешёвые проверки + полный проход по ссылкам/коду
         let tick = 0;
         setInterval(() => {
             tick++;
             applyFaviconAndTitle();
             checkIncomingDialog();
-            applyWallpaper();
             if (tick % 2 === 0) {
                 enhanceLinks();
                 enhanceCodeBlocks();
@@ -700,6 +1367,17 @@
         }, BACKUP_INTERVAL_MS);
     }
 
+    // Горячая клавиша панели
+    window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.altKey && (e.code === 'KeyZ' || e.key === 'z' || e.key === 'я' || e.key === 'Я')) {
+            e.preventDefault();
+            togglePanel();
+        }
+    }, true);
+
+    loadSettings();
+    installAntiTelemetry();
+    applySettings();
     loadAssets();
     startObservers();
 })();
