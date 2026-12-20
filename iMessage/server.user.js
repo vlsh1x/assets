@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iMessage for MAX — Client X
 // @namespace    vlsh1x/assets/iMessage
-// @version      9.1.0
+// @version      9.2.0
 // @description  iMessage-клиент для MAX: тема + панель настроек (внешний вид, обои, звук, приватность, фишки), анти-телеметрия, кастомные иконки, код-блоки, фавиконы ссылок, свой рингтон.
 // @author       vlsh1x
 // @match        *://web.max.ru/*
@@ -64,21 +64,21 @@
        ====================================================================== */
     const THEME_CSS = /* ВСТРОЕННАЯ ТЕМА (собирается build_userscript.py) */ `
 /* ══════════════════════════════════════════════════════════════════════
-   ВАЖНО — как это работает.
-   Тема больше не перекрашивает каждый элемент вручную. Она переопределяет
-   ПЕРЕМЕННЫЕ приложения (--bubbles-*, --float-*, --background-*) ровно там,
-   где их задаёт сам MAX — на контейнере [data-bubbles-variant="incoming|outgoing"].
-   Поэтому цитаты, ответы, упоминания, реакции, время, кнопки у ботов — всё
-   перекрашивается САМО и никогда не инвертируется (баг «тёмная цитата в белом
-   исходящем пузыре» физически невозможен).
-   Настройки пользователей прилетают через CSS-переменные --imx-*, которые
-   выставляет server.user.js v9 (панель настроек клиента).
-   Классы на <html>: .imx-privacy .imx-tails .imx-noanim .imx-compact
+   АРХИТЕКТУРА.
+   1) Тема переопределяет ПЕРЕМЕННЫЕ приложения (--bubbles-*) на контейнере
+      [data-bubbles-variant="incoming|outgoing"]. Цитаты, ответы, упоминания,
+      реакции, время — перекрашиваются сами.
+   2) ВСЕ селекторы вариантов ДУБЛИРУЮТ атрибут: [data-bubbles-variant="x"][data-bubbles-variant="x"].
+      Специфичность (0,2,0) всегда бьёт старые стили вида [data-bubbles-variant="x"] (0,1,0)
+      независимо от порядка подключения стилей. Так старый стиль в Stylus больше
+      не может «переспорить» тему (чёрный текст, инверсии и т.д.).
+   3) Режим исходящих пузырей: html[data-imx-bubbles="white"] (по умолчанию) —
+      белая классика; html[data-imx-bubbles="accent"] — цвет акцента.
+   4) Токены пользователя --imx-* выставляет userscript Client X v9.2+.
    ══════════════════════════════════════════════════════════════════════ */
 
-/* ════════════ 0. ТОКЕНЫ ТЕМЫ (настройки клиента) ════════════ */
+/* ════════════ 0. ТОКЕНЫ ТЕМЫ ════════════ */
 :root {
-    /* accent — пункты меню, кнопки, ссылки, галочки прочтения */
     --imx-accent:        #0A84FF;
     --imx-accent-soft:   #6EB8FF;
     --imx-accent-deep:   #0060DF;
@@ -98,7 +98,6 @@
     --imx-panel-bg:      rgba(22, 22, 26, 0.78);
     --imx-danger:        #FF453A;
     --imx-green:         #30D158;
-    --imx-yellow:        #FFD60A;
 }
 
 /* ════════════ 1. ПРОЗРАЧНАЯ ОБОЛОЧКА + ОБОИ ════════════ */
@@ -107,11 +106,11 @@ body {
     background: #0B0B0E !important;
 }
 
-/* слой обоев */
+/* слой обоев (псевдоэлемент не конфликтует ни с чем) */
 body::before {
     content: "";
     position: fixed;
-    inset: -40px;                 /* запас под blur, чтобы не было светлой кромки */
+    inset: -40px;
     z-index: -2;
     pointer-events: none;
     background-image: var(--imx-wallpaper, none),
@@ -148,7 +147,7 @@ html body,
     background-image: none !important;
 }
 
-/* ════════════ 2. БОКОВАЯ ПАНЕЛЬ (список чатов) ════════════ */
+/* ════════════ 2. БОКОВАЯ ПАНЕЛЬ ════════════ */
 nav.navigation,
 aside.aside {
     background: var(--imx-glass) !important;
@@ -156,24 +155,7 @@ aside.aside {
     -webkit-backdrop-filter: blur(var(--imx-glass-blur)) saturate(1.4);
     border-color: var(--imx-glass-border) !important;
     box-shadow: none !important;
-}
-
-nav.navigation {
     border-right: 1px solid var(--imx-glass-border) !important;
-}
-
-aside.aside {
-    border-right: 1px solid var(--imx-glass-border) !important;
-}
-
-/* заголовок панели — брендирование iMessage */
-#aside-header-title,
-#aside-header-title::after {
-    letter-spacing: 0.02em;
-}
-
-#aside-header-title::after {
-    content: "iMessage" !important;
 }
 
 /* поиск — iOS-капсула */
@@ -184,8 +166,6 @@ aside.aside input[type="search"] {
     border: 1px solid rgba(255, 255, 255, 0.10) !important;
     border-radius: 10px !important;
     color: var(--imx-text-1) !important;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
 }
 
 aside.aside .input:focus-within,
@@ -200,8 +180,7 @@ aside.aside input::placeholder {
 }
 
 /* ячейки списка чатов */
-.cell,
-[class*="chatListItem"] {
+.cell {
     border-radius: 12px !important;
     transition: background 0.15s ease;
 }
@@ -215,13 +194,12 @@ aside.aside input::placeholder {
     transition: none;
 }
 
-/* активный чат — мягкая подсветка акцентом */
 .cell[class*="active"],
 .cell[class*="selected"],
 .cell[aria-current="true"],
 .cell[aria-current="page"] {
     background: linear-gradient(100deg,
-            rgba(10, 132, 255, 0.28),
+            rgba(10, 132, 255, 0.30),
             rgba(10, 132, 255, 0.14)) !important;
     box-shadow: inset 0 0 0 1px rgba(10, 132, 255, 0.25);
 }
@@ -238,7 +216,6 @@ aside.aside input::placeholder {
     box-shadow: none !important;
 }
 
-/* закреплённое сообщение (реальный класс .pinned) */
 .pinned,
 .openedChat .pinbar {
     background: rgba(20, 20, 26, 0.55) !important;
@@ -248,80 +225,46 @@ aside.aside input::placeholder {
     color: var(--imx-text-2) !important;
 }
 
-.pinned a,
-.pinned [class*="link"] {
-    color: var(--imx-accent) !important;
+.pinned a {
+    color: var(--imx-accent-soft, #6EB8FF) !important;
 }
 
-/* ════════════ 4. ПУЗЫРИ — ЯДРО ТЕМЫ (переменные варианта) ════════════ */
+/* ════════════ 4. ПУЗЫРИ — ЯДРО ТЕМЫ ════════════
+   Удвоенный атрибут = специфичность (0,2,0) и выше: старые стили не перебьют. */
 
-/* ---------- 4.1 ИСХОДЯЩИЕ (справа, iMessage-синие) ---------- */
-[data-bubbles-variant="outgoing"] {
-    /* фон пузыря — градиент акцента */
-    --bubbles-background-bubble-gradient-step-1: #0A84FF !important;
-    --bubbles-background-bubble-gradient-step-2: #0B78E2 !important;
-    --bubbles-background-bubble-gradient-step-3: #0060DF !important;
-    --bubbles-background-bubble-gradient-step-1: var(--imx-accent) !important;
-    --bubbles-background-bubble-gradient-step-2: var(--imx-accent-deep, #0060DF) !important;
-    --bubbles-background-bubble-gradient-step-3: color-mix(in srgb, var(--imx-accent, #0A84FF) 74%, #001233) !important;
-    --bubbles-background-bubble-gradient-old-step-1: var(--imx-accent, #0A84FF) !important;
-    --bubbles-background-bubble-gradient-old-step-2: var(--imx-accent-deep, #0060DF) !important;
-
-    /* текст — белый на синем */
-    --bubbles-text-body: #FFFFFF !important;
-    --bubbles-text-time: #ffffffa8 !important;
-    --bubbles-text-author: #FFFFFF !important;
-    --bubbles-text-action: #FFFFFF !important;
-    --bubbles-text-action-fade: #ffffffcc !important;
-    --bubbles-text-comment: #FFFFFF !important;
-    --bubbles-text-link: #FFFFFF !important;
-    --bubbles-text-link-underline: #ffffffcc !important;
-    --bubbles-text-md-link: #FFFFFF !important;
-    --bubbles-text-forward-name: #fffc !important;
-    --bubbles-text-forward-label: #ffffffa8 !important;
-    --bubbles-text-body-secondary: #ffffffd9 !important;
-
-    /* ЦИТАТЫ/ОТВЕТЫ внутри исходящего — светлое полупрозрачное стекло */
-    --bubbles-text-reply-name: #FFFFFF !important;
-    --bubbles-text-reply-body: #ffffffb3 !important;
-    --bubbles-stroke-reply: #ffffff85 !important;
+/* ---------- 4.1 ОБЩЕЕ ДЛЯ ОБОИХ ВАРИАНТОВ ---------- */
+[data-bubbles-variant="incoming"][data-bubbles-variant="incoming"],
+[data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] {
     --bubbles-stroke-reply-outside: var(--imx-accent, #0A84FF) !important;
-    --bubbles-icon-reply: #ffffff8c !important;
-    --bubbles-icon-reply-forwarded: #ffffff8c !important;
-    --bubbles-icon-verification-reply-name: #fffc !important;
-    --bubbles-icon-verification-reply-body: #ffffff70 !important;
-
-    /* упоминания, кнопки, вторичные поверхности */
-    --bubbles-background-mention: #ffffff2e !important;
-    --bubbles-background-mention-pressed: #ffffff45 !important;
-    --bubbles-background-action: var(--imx-accent-deep, #0060DF) !important;
-    --bubbles-background-action-fade: #ffffff2b !important;
-    --bubbles-background-action-secondary: #ffffff24 !important;
-    --bubbles-background-surface-secondary: #ffffff1f !important;
-    --bubbles-background-icon-item: #ffffff24 !important;
-    --bubbles-background-icon-item-negative: #ff5d5d33 !important;
-    --bubbles-background-bot-button-default: #ffffff40 !important;
-    --bubbles-background-bot-button-hovered: #ffffff4d !important;
-    --bubbles-background-bot-button-pressed: #ffffff4d !important;
-    --bubbles-background-bot-button-loading: #ffffff40 !important;
-    --bubbles-background-text-focus: #00123340 !important;
-
-    /* реакции */
-    --bubbles-background-reaction-inside-my: #FFFFFF !important;
-    --bubbles-text-reaction-inside-my: var(--imx-accent, #0A84FF) !important;
-    --bubbles-background-reaction-inside-others: #ffffff2e !important;
-    --bubbles-text-reaction-inside-others: #FFFFFF !important;
-    --bubbles-background-reaction-outside-my: #ffffff1f !important;
-    --bubbles-text-reaction-outside-my: #FFFFFF !important;
-    --bubbles-background-reaction-outside-others: #ffffff1f !important;
-    --bubbles-text-reaction-outside-others: #FFFFFF !important;
-    --bubbles-text-numberreactionyou: #FFFFFF !important;
-    --bubbles-text-numberreactionother: #ffffffcc !important;
 }
 
-/* ---------- 4.2 ВХОДЯЩИЕ (слева, тёмное стекло) ---------- */
-[data-bubbles-variant="incoming"] {
-    /* полупрозрачное тёмное стекло — сквозь него видны обои */
+[data-bubbles-variant="incoming"][data-bubbles-variant="incoming"] .bubble,
+[data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble {
+    border-radius: var(--imx-radius, 18px) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28),
+        0 6px 18px -8px rgba(0, 0, 0, 0.45) !important;
+}
+
+.bubble--hideBackground {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* «хвостики» iMessage (класс html.imx-tails ставит userscript) */
+html.imx-tails .bordersWrapper--undefined--right .bubble,
+html.imx-tails .bordersWrapper--bottom--right .bubble {
+    border-bottom-right-radius: 6px !important;
+}
+
+html.imx-tails .bordersWrapper--undefined--left .bubble,
+html.imx-tails .bordersWrapper--bottom--left .bubble {
+    border-bottom-left-radius: 6px !important;
+}
+
+/* ---------- 4.2 ВХОДЯЩИЕ (тёмное стекло, как было) ---------- */
+[data-bubbles-variant="incoming"][data-bubbles-variant="incoming"] {
+    --bubbles-background-bubble: rgba(38, 38, 44, 0.92) !important;
     --bubbles-background-bubble-gradient-step-1: #313138E8 !important;
     --bubbles-background-bubble-gradient-step-2: #292930E0 !important;
     --bubbles-background-bubble-gradient-step-3: #212128D9 !important;
@@ -343,9 +286,10 @@ aside.aside input::placeholder {
     --bubbles-text-reply-name: var(--imx-accent-soft, #6EB8FF) !important;
     --bubbles-text-reply-body: #ffffff9e !important;
     --bubbles-stroke-reply: #ffffff59 !important;
-    --bubbles-stroke-reply-outside: var(--imx-accent, #0A84FF) !important;
     --bubbles-icon-reply: #ffffff75 !important;
     --bubbles-icon-reply-forwarded: #ffffff75 !important;
+    --bubbles-icon-verification-reply-name: #fffc !important;
+    --bubbles-icon-verification-reply-body: #ffffff70 !important;
 
     --bubbles-background-mention: #ffffff1f !important;
     --bubbles-background-mention-pressed: #ffffff2e !important;
@@ -359,6 +303,11 @@ aside.aside input::placeholder {
     --bubbles-background-bot-button-hovered: #ffffff3d !important;
     --bubbles-background-bot-button-pressed: #ffffff3d !important;
     --bubbles-background-bot-button-loading: #ffffff2e !important;
+    --bubbles-background-text-focus: #ffffff1f !important;
+
+    --icon-themed: #F5F5F7 !important;
+    --icon-themed-contrast: #0B0B0E !important;
+    --text-themed: #F5F5F7 !important;
 
     --bubbles-background-reaction-inside-my: var(--imx-accent, #0A84FF) !important;
     --bubbles-text-reaction-inside-my: #FFFFFF !important;
@@ -370,39 +319,197 @@ aside.aside input::placeholder {
     --bubbles-text-reaction-outside-others: #FFFFFF !important;
 }
 
-/* ---------- 4.3 ГЕОМЕТРИЯ ПУЗЫРЕЙ ---------- */
-.bubble {
-    border-radius: var(--imx-radius, 18px) !important;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28),
-        0 6px 18px -8px rgba(0, 0, 0, 0.45) !important;
-    backdrop-filter: blur(10px) saturate(1.25);
-    -webkit-backdrop-filter: blur(10px) saturate(1.25);
-    transition: box-shadow 0.2s ease, transform 0.12s ease;
+/* ---------- 4.3 ИСХОДЯЩИЕ, РЕЖИМ «БЕЛАЯ КЛАССИКА» (по умолчанию) ---------- */
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"],
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] {
+    --bubbles-background-bubble: #ffffff !important;
+    --bubbles-background-bubble-gradient-step-1: #FFFFFF !important;
+    --bubbles-background-bubble-gradient-step-2: #F7F7FA !important;
+    --bubbles-background-bubble-gradient-step-3: #EFEFF4 !important;
+    --bubbles-background-bubble-gradient-old-step-1: #FFFFFF !important;
+    --bubbles-background-bubble-gradient-old-step-2: #F2F2F7 !important;
+
+    --bubbles-text-body: #0B0B0F !important;
+    --bubbles-text-time: rgba(0, 0, 0, 0.50) !important;
+    --bubbles-text-author: #0B0B0F !important;
+    --bubbles-text-action: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-text-action-fade: rgba(0, 0, 0, 0.6) !important;
+    --bubbles-text-comment: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-text-link: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-text-link-underline: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-text-md-link: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-text-forward-name: #0B0B0F !important;
+    --bubbles-text-forward-label: rgba(0, 0, 0, 0.50) !important;
+    --bubbles-text-body-secondary: rgba(0, 0, 0, 0.62) !important;
+
+    /* цитаты внутри белого пузыря — светло-серые, ТЁМНЫЙ текст (фикс «УЖАС») */
+    --bubbles-text-reply-name: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-text-reply-body: rgba(0, 0, 0, 0.60) !important;
+    --bubbles-stroke-reply: rgba(0, 0, 0, 0.28) !important;
+    --bubbles-icon-reply: rgba(0, 0, 0, 0.45) !important;
+    --bubbles-icon-reply-forwarded: rgba(0, 0, 0, 0.45) !important;
+    --bubbles-icon-verification-reply-name: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-icon-verification-reply-body: rgba(0, 0, 0, 0.55) !important;
+
+    --bubbles-background-mention: rgba(0, 0, 0, 0.06) !important;
+    --bubbles-background-mention-pressed: rgba(0, 0, 0, 0.12) !important;
+    --bubbles-background-action: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-action-fade: rgba(0, 0, 0, 0.24) !important;
+    --bubbles-background-action-secondary: rgba(0, 0, 0, 0.07) !important;
+    --bubbles-background-surface-secondary: rgba(0, 0, 0, 0.05) !important;
+    --bubbles-background-icon-item: rgba(0, 0, 0, 0.07) !important;
+    --bubbles-background-icon-item-negative: rgba(255, 59, 48, 0.14) !important;
+    --bubbles-background-bot-button-default: rgba(0, 0, 0, 0.08) !important;
+    --bubbles-background-bot-button-hovered: rgba(0, 0, 0, 0.14) !important;
+    --bubbles-background-bot-button-pressed: rgba(0, 0, 0, 0.14) !important;
+    --bubbles-background-bot-button-loading: rgba(0, 0, 0, 0.08) !important;
+    --bubbles-background-text-focus: rgba(0, 0, 0, 0.14) !important;
+
+    --icon-themed: #0B0B0F !important;
+    --icon-themed-contrast: #ffffff !important;
+    --text-themed: #0B0B0F !important;
+
+    --bubbles-background-reaction-inside-my: rgba(0, 0, 0, 0.09) !important;
+    --bubbles-text-reaction-inside-my: #0B0B0F !important;
+    --bubbles-background-reaction-inside-others: rgba(0, 0, 0, 0.09) !important;
+    --bubbles-text-reaction-inside-others: #0B0B0F !important;
+    --bubbles-background-reaction-outside-my: rgba(255, 255, 255, 0.16) !important;
+    --bubbles-text-reaction-outside-my: #FFFFFF !important;
+    --bubbles-background-reaction-outside-others: rgba(255, 255, 255, 0.16) !important;
+    --bubbles-text-reaction-outside-others: #FFFFFF !important;
 }
 
-.bubble:active {
-    transform: scale(0.995);
+/* ---------- 4.4 ИСХОДЯЩИЕ, РЕЖИМ «АКЦЕНТ» (iMessage-синие) ---------- */
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] {
+    --bubbles-background-bubble: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-bubble-gradient-step-1: #0A84FF !important;
+    --bubbles-background-bubble-gradient-step-2: #0B78E2 !important;
+    --bubbles-background-bubble-gradient-step-3: color-mix(in srgb, var(--imx-accent, #0A84FF) 74%, #001233) !important;
+    --bubbles-background-bubble-gradient-step-1: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-bubble-gradient-step-2: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-background-bubble-gradient-old-step-1: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-bubble-gradient-old-step-2: var(--imx-accent-deep, #0060DF) !important;
+
+    --bubbles-text-body: #FFFFFF !important;
+    --bubbles-text-time: #ffffffa8 !important;
+    --bubbles-text-author: #FFFFFF !important;
+    --bubbles-text-action: #FFFFFF !important;
+    --bubbles-text-action-fade: #ffffffcc !important;
+    --bubbles-text-comment: #FFFFFF !important;
+    --bubbles-text-link: #FFFFFF !important;
+    --bubbles-text-link-underline: #ffffffcc !important;
+    --bubbles-text-md-link: #FFFFFF !important;
+    --bubbles-text-forward-name: #fffc !important;
+    --bubbles-text-forward-label: #ffffffa8 !important;
+    --bubbles-text-body-secondary: #ffffffd9 !important;
+
+    --bubbles-text-reply-name: #FFFFFF !important;
+    --bubbles-text-reply-body: #ffffffb3 !important;
+    --bubbles-stroke-reply: #ffffff85 !important;
+    --bubbles-icon-reply: #ffffff8c !important;
+    --bubbles-icon-reply-forwarded: #ffffff8c !important;
+    --bubbles-icon-verification-reply-name: #fffc !important;
+    --bubbles-icon-verification-reply-body: #ffffff70 !important;
+
+    --bubbles-background-mention: #ffffff2e !important;
+    --bubbles-background-mention-pressed: #ffffff45 !important;
+    --bubbles-background-action: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-background-action-fade: #ffffff2b !important;
+    --bubbles-background-action-secondary: #ffffff24 !important;
+    --bubbles-background-surface-secondary: #ffffff1f !important;
+    --bubbles-background-icon-item: #ffffff24 !important;
+    --bubbles-background-icon-item-negative: #ff5d5d33 !important;
+    --bubbles-background-bot-button-default: #ffffff40 !important;
+    --bubbles-background-bot-button-hovered: #ffffff4d !important;
+    --bubbles-background-bot-button-pressed: #ffffff4d !important;
+    --bubbles-background-bot-button-loading: #ffffff40 !important;
+    --bubbles-background-text-focus: #00123340 !important;
+
+    --icon-themed: #FFFFFF !important;
+    --icon-themed-contrast: #0B0B0E !important;
+    --text-themed: #FFFFFF !important;
+
+    --bubbles-background-reaction-inside-my: #FFFFFF !important;
+    --bubbles-text-reaction-inside-my: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-reaction-inside-others: #ffffff2e !important;
+    --bubbles-text-reaction-inside-others: #FFFFFF !important;
+    --bubbles-background-reaction-outside-my: #ffffff1f !important;
+    --bubbles-text-reaction-outside-my: #FFFFFF !important;
+    --bubbles-background-reaction-outside-others: #ffffff1f !important;
+    --bubbles-text-reaction-outside-others: #FFFFFF !important;
 }
 
-/* пузыри без фона (стикеры, медиа, цитаты снаружи) — без тени */
-.bubble--hideBackground {
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+/* ---------- 4.5 ПРЯМОЕ ПОДАВЛЕНИЕ СТАРЫХ ПРАВИЛ (важнее порядка стилей) ---------- */
+
+/* текст: белый режим → тёмный; акцент → белый. Бьём старое color: rgb(0,0,0) */
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent span,
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent div,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent span,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent div {
+    color: #0B0B0F !important;
 }
 
-/* «хвостики» iMessage на последнем пузыре группы (класс .imx-tails ставит userscript) */
-html.imx-tails .bordersWrapper--undefined--right .bubble,
-html.imx-tails .bordersWrapper--bottom--right .bubble {
-    border-bottom-right-radius: 6px !important;
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent span,
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent div {
+    color: #FFFFFF !important;
 }
 
-html.imx-tails .bordersWrapper--undefined--left .bubble,
-html.imx-tails .bordersWrapper--bottom--left .bubble {
-    border-bottom-left-radius: 6px !important;
+/* ссылки в исходящих */
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .text a,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .text a,
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .link a,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .link a {
+    color: var(--imx-accent-deep, #0060DF) !important;
 }
 
-/* ---------- 4.4 ЦИТАТЫ (кликабельные) ---------- */
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .text a,
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .link a {
+    color: #FFFFFF !important;
+}
+
+/* svg-иконки: старая тема делала их чёрными принудительно */
+[data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent svg,
+[data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent svg path {
+    color: currentcolor !important;
+    fill: currentcolor !important;
+}
+
+/* кнопки внутри исходящих */
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent button,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent button {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+    color: #0B0B0F !important;
+}
+
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent button {
+    background-color: rgba(255, 255, 255, 0.20) !important;
+    color: #FFFFFF !important;
+}
+
+/* снимаем старую инверсию canvas */
+[data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .bubbleContent canvas {
+    filter: none !important;
+}
+
+/* реакции: старая тема задавала --icon-themed в чёрный всегда */
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] [class*="reaction"],
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] [class*="Reaction"] {
+    --icon-themed: #FFFFFF !important;
+    --controls-active: #FFFFFF !important;
+    --avatar-themed: #FFFFFF !important;
+}
+
+/* время в исходящих — по режиму */
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .meta .text,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .meta .text {
+    color: rgba(0, 0, 0, 0.50) !important;
+}
+
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .meta .text {
+    color: #ffffffa8 !important;
+}
+
+/* ---------- 4.6 ЦИТАТЫ (кликабельные) ---------- */
 .bubble .mark {
     border-radius: 10px !important;
     padding-right: var(--size-8, 8px) !important;
@@ -410,36 +517,52 @@ html.imx-tails .bordersWrapper--bottom--left .bubble {
 }
 
 .bubble .mark:hover {
-    background: rgba(255, 255, 255, 0.10) !important;
+    background: rgba(128, 128, 128, 0.14) !important;
 }
 
-[data-bubbles-variant="outgoing"] .mark .name,
-[data-bubbles-variant="outgoing"] .mark .author {
-    color: var(--bubbles-text-reply-name, #fff) !important;
+/* подложка цитаты: в белом пузыре — светло-серая, в остальных — стекло */
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .link .mark,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .link .mark {
+    background: rgba(0, 0, 0, 0.05) !important;
 }
 
-[data-bubbles-variant="outgoing"] .mark span.text {
-    color: var(--bubbles-text-reply-body, #ffffffb3) !important;
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .link .mark {
+    background: rgba(255, 255, 255, 0.14) !important;
 }
 
-/* удалённые сообщения */
+[data-bubbles-variant="incoming"][data-bubbles-variant="incoming"] .bubble .link .mark {
+    background: rgba(255, 255, 255, 0.06) !important;
+}
+
+[data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .mark .author {
+    color: var(--bubbles-text-reply-name, #0060DF) !important;
+}
+
 .mark--removed .removed {
     font-style: italic;
     opacity: 0.75;
 }
 
-/* ---------- 4.5 ВРЕМЯ И СТАТУСЫ ---------- */
-.meta .text {
-    color: var(--bubbles-text-time, #ffffff9e) !important;
+/* превью ссылок (обёртка .wrapper) */
+html[data-imx-bubbles="white"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .wrapper,
+html:not([data-imx-bubbles]) [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .wrapper {
+    background: rgba(0, 0, 0, 0.05) !important;
+    border-left: 2.5px solid rgba(0, 0, 0, 0.28) !important;
 }
 
+html[data-imx-bubbles="accent"] [data-bubbles-variant="outgoing"][data-bubbles-variant="outgoing"] .bubble .wrapper {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border-left: 2.5px solid rgba(255, 255, 255, 0.55) !important;
+}
+
+[data-bubbles-variant="incoming"][data-bubbles-variant="incoming"] .bubble .wrapper {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-left: 2.5px solid rgba(245, 245, 247, 0.35) !important;
+}
+
+/* ---------- 4.7 ВРЕМЯ И СТАТУСЫ ---------- */
 .indicators svg {
     color: var(--imx-accent-soft, #6EB8FF);
-}
-
-/* ---------- 4.6 ИМЕНА АВТОРОВ В ГРУППАХ ---------- */
-.bubbleContent > .header .name {
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* размер текста сообщений (настройка клиента) */
@@ -447,7 +570,7 @@ html.imx-tails .bordersWrapper--bottom--left .bubble {
     font-size: calc(15px * var(--imx-font-scale, 1));
 }
 
-/* ════════════ 5. СИСТЕМНЫЕ КАПСУЛЫ (даты, «Сегодня») ════════════ */
+/* ════════════ 5. СИСТЕМНЫЕ КАПСУЛЫ ════════════ */
 .systemCapsule,
 .capsuleSeparator span {
     background: rgba(20, 20, 26, 0.62) !important;
@@ -461,7 +584,7 @@ html.imx-tails .bordersWrapper--bottom--left .bubble {
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
 }
 
-/* ════════════ 6. КОМПОЗЕР (поле ввода) ════════════ */
+/* ════════════ 6. КОМПОЗЕР ════════════ */
 .composerContainer,
 .composerContainer .composer,
 .composerBarContainer {
@@ -489,31 +612,17 @@ html.imx-tails .bordersWrapper--bottom--left .bubble {
     color: var(--imx-text-3) !important;
 }
 
-/* кнопка отправки — акцент */
 .composer button[class*="send"],
 .composer [data-testid*="send"] {
     background: var(--imx-accent) !important;
     border-radius: 999px !important;
 }
 
-/* зона перетаскивания файлов */
-.droparea {
-    background: rgba(10, 132, 255, 0.10) !important;
-    border: 1.5px dashed rgba(10, 132, 255, 0.45) !important;
-    border-radius: 16px !important;
-}
-
-.droparea .title {
-    color: var(--imx-accent-soft, #6EB8FF) !important;
-}
-
-/* ════════════ 7. МЕНЮ, ДИАЛОГИ, ПОДСКАЗКИ (role-селекторы — стабильны) ════════════ */
+/* ════════════ 7. МЕНЮ, ДИАЛОГИ, ПОДСКАЗКИ ════════════ */
 [role="menu"],
 [role="dialog"]:not([data-testid="calls:incoming-dialog"]),
 [role="listbox"],
-[role="tooltip"],
-.popover,
-[class*="dropdown"] {
+[role="tooltip"] {
     background: var(--imx-panel-bg) !important;
     backdrop-filter: blur(28px) saturate(1.5);
     -webkit-backdrop-filter: blur(28px) saturate(1.5);
@@ -541,7 +650,6 @@ html.imx-tails .bordersWrapper--bottom--left .bubble {
     padding: 6px 10px !important;
 }
 
-/* тосты */
 [class*="toast"],
 [class*="snackbar"] {
     background: var(--imx-panel-bg) !important;
@@ -553,35 +661,20 @@ html.imx-tails .bordersWrapper--bottom--left .bubble {
     box-shadow: 0 14px 44px -10px rgba(0, 0, 0, 0.6) !important;
 }
 
-/* ════════════ 8. НАСТРОЙКИ MAX (внутренняя страница) ════════════ */
-[class*="settings"],
-[class*="settings"] [class*="section"],
-[class*="settings"] [class*="card"] {
-    background: transparent !important;
-}
-
-[class*="settings"] [class*="item"],
-[class*="settings"] [class*="row"] {
-    background: rgba(255, 255, 255, 0.05) !important;
-    border: 1px solid var(--imx-glass-border) !important;
-    border-radius: 12px !important;
-}
-
-/* переключатели — iOS-стиль */
+/* ════════════ 8. НАСТРОЙКИ MAX ════════════ */
 input[type="checkbox"],
 [role="switch"] {
     accent-color: var(--imx-accent) !important;
 }
 
-/* ════════════ 9. БЕСЕДЫ ЗВОНКОВ ════════════ */
+/* ════════════ 9. ЗВОНКИ ════════════ */
 [data-testid="calls:incoming-dialog"] {
     background: var(--imx-panel-bg) !important;
     backdrop-filter: blur(32px) saturate(1.5);
     -webkit-backdrop-filter: blur(32px) saturate(1.5);
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
     border-radius: 24px !important;
-    box-shadow: 0 30px 90px -20px rgba(0, 0, 0, 0.75),
-        0 0 0 1px rgba(255, 255, 255, 0.05) inset !important;
+    box-shadow: 0 30px 90px -20px rgba(0, 0, 0, 0.75) !important;
 }
 
 [data-testid="calls:incoming-dialog"] button[class*="accept"],
@@ -631,44 +724,38 @@ input[type="checkbox"],
     color: var(--imx-text-1) !important;
 }
 
-/* ════════════ 11. УСИЛЕННЫЕ ССЫЛКИ (userscript) ════════════ */
+/* ════════════ 11. УСИЛЕННЫЕ ССЫЛКИ ════════════ */
 a.max-enhanced-link {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     color: inherit !important;
     text-decoration: underline;
-    text-decoration-color: rgba(255, 255, 255, 0.35);
+    text-decoration-color: currentcolor;
     text-underline-offset: 3px;
     border-radius: 4px;
-    transition: text-decoration-color 0.15s ease;
 }
 
-a.max-enhanced-link:hover {
-    text-decoration-color: rgba(255, 255, 255, 0.8);
-}
-
+a.max-enhanced-link img.max-link-favicon,
 a.max-enhanced-link img.max-favicon {
     width: 14px;
     height: 14px;
     border-radius: 4px;
     vertical-align: -2px;
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(128, 128, 128, 0.25);
     object-fit: cover;
 }
 
-/* превью ссылок в пузырях */
 [class*="linkPreview"],
 [class*="urlPreview"] {
-    background: rgba(0, 0, 0, 0.25) !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    background: rgba(128, 128, 128, 0.14) !important;
+    border: 1px solid rgba(128, 128, 128, 0.22) !important;
     border-radius: 12px !important;
     overflow: hidden;
 }
 
-/* ════════════ 12. РЕАКЦИИ И ПАНЕЛЬ РЕАКЦИЙ ════════════ */
+/* ════════════ 12. РЕАКЦИИ ════════════ */
 .reactionsBar,
-[class*="reactions-bar"],
 [class*="reactionPicker"] {
     background: var(--imx-panel-bg) !important;
     backdrop-filter: blur(26px) saturate(1.5);
@@ -676,20 +763,6 @@ a.max-enhanced-link img.max-favicon {
     border: 1px solid rgba(255, 255, 255, 0.12) !important;
     border-radius: 999px !important;
     box-shadow: 0 14px 44px -10px rgba(0, 0, 0, 0.6) !important;
-}
-
-.reaction,
-[class*="reaction"] {
-    transition: transform 0.15s ease;
-}
-
-.reaction:hover {
-    transform: scale(1.18);
-}
-
-/* «печатает…» */
-[class*="typing"] {
-    color: var(--imx-text-2) !important;
 }
 
 /* ════════════ 13. МЕДИА ════════════ */
@@ -703,12 +776,6 @@ a.max-enhanced-link img.max-favicon {
 .bubble--hideBackground img,
 .bubble--hideBackground video {
     border-radius: var(--imx-radius, 18px) !important;
-}
-
-/* галерея-превью альбома */
-[class*="album"] img,
-[class*="album"] video {
-    object-fit: cover;
 }
 
 /* ════════════ 14. СКРОЛЛБАРЫ ════════════ */
@@ -738,7 +805,7 @@ a.max-enhanced-link img.max-favicon {
     background-clip: padding-box;
 }
 
-/* ════════════ 15. РЕЖИМ ПРИВАТНОСТИ (.imx-privacy от userscript) ════════════ */
+/* ════════════ 15. ПРИВАТНОСТЬ ════════════ */
 html.imx-privacy .cell img,
 html.imx-privacy .cell .name,
 html.imx-privacy .authorAvatar img,
@@ -758,7 +825,7 @@ html.imx-privacy .composer:focus-within [contenteditable="true"] {
     filter: none;
 }
 
-/* ════════════ 16. АНИМАЦИИ ════════════ */
+/* ════════════ 16. РЕЖИМЫ-ПЕРЕКЛЮЧАТЕЛИ ════════════ */
 html.imx-noanim *,
 html.imx-noanim *::before,
 html.imx-noanim *::after {
@@ -766,31 +833,8 @@ html.imx-noanim *::after {
     animation: none !important;
 }
 
-/* появление новых пузырей */
-@keyframes imx-bubble-in {
-    from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.97);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-.history [data-bubbles-variant] {
-    animation: imx-bubble-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
-}
-
-/* компактный режим (.imx-compact) */
 html.imx-compact .bubble {
     box-shadow: none !important;
-}
-
-html.imx-compact .history .block {
-    padding-top: 1px !important;
-    padding-bottom: 1px !important;
 }
 
 /* ════════════ 17. A11Y И ФОЛБЭКИ ════════════ */
@@ -826,28 +870,50 @@ html.imx-compact .history .block {
     }
 }
 
-/* выделение текста — акцент */
 ::selection {
     background: rgba(10, 132, 255, 0.45);
     color: #fff;
 }
 
-/* ════════════ 18. ФОРС-ДАРК: даже если MAX в светлой схеме ════════════ */
-:root[data-color-scheme="light"] [data-bubbles-variant="incoming"],
-:root[data-color-scheme="light"] [data-bubbles-variant="outgoing"] {
-    /* переменные заданы выше — здесь лишь гарантия текста хрома */
+/* ════════════ 18. БРЕНД ЗАГОЛОВКА (совместимо со старым стилем) ════════════ */
+#aside-header-title {
+    font-size: 0px !important;
+    line-height: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 9px !important;
+    width: max-content !important;
+    max-width: none !important;
+    overflow: visible !important;
+    white-space: nowrap !important;
 }
 
-:root[data-color-scheme="light"] body {
-    background: #0B0B0E !important;
+#aside-header-title::before {
+    content: "" !important;
+    display: block !important;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    border-radius: 7px !important;
+    background-image: var(--custom-header-icon) !important;
+    background-size: cover !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+    box-shadow: rgba(0, 0, 0, 0.35) 0px 2px 8px !important;
+    flex-shrink: 0 !important;
 }
 
-/* панель настроек клиента (DOM создаёт server.user.js v9) */
-#imx-panel,
-#imx-fab {
-    all: initial;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-        Roboto, "Helvetica Neue", Arial, sans-serif !important;
+#aside-header-title::after {
+    content: "iMessage" !important;
+    display: block !important;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif !important;
+    font-size: 21px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    letter-spacing: -0.025em !important;
+    color: #F5F5F7 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
 }
 `;
 
@@ -862,6 +928,7 @@ html.imx-compact .history .block {
         tails: false,
         animations: true,
         compact: false,
+        bubbleStyle: 'white',          // white | accent
         // обои
         wallpaperMode: 'default',      // default | none | custom
         wallpaperUrl: '',
@@ -1204,6 +1271,7 @@ html.imx-compact .history .block {
         root.classList.toggle('imx-privacy', !!settings.privacyBlur);
         root.classList.toggle('imx-noanim', !settings.animations);
         root.classList.toggle('imx-compact', !!settings.compact);
+        root.setAttribute('data-imx-bubbles', settings.bubbleStyle === 'accent' ? 'accent' : 'white');
 
         if (settings.forceDark) {
             root.setAttribute('data-color-scheme', 'dark');
@@ -2026,6 +2094,20 @@ html.imx-compact .history .block {
         c.innerHTML = '';
 
         if (activeTab === 'look') {
+            const bs = el('<div class="sec"><h4>Исходящие пузыри</h4></div>');
+            const bso = el('<div class="wpopts"></div>');
+            const bsopts = [
+                { id: 'white', label: 'Белые — классика iMessage (тёмный текст)' },
+                { id: 'accent', label: 'Акцентные — синие/цветные (белый текст)' }
+            ];
+            bsopts.forEach((p) => {
+                const o = el(`<div class="wpopt ${settings.bubbleStyle === p.id ? 'active' : ''}">${p.label}</div>`);
+                o.addEventListener('click', () => { setSetting('bubbleStyle', p.id); buildPanelContent(); playUISound('toggle'); });
+                bso.appendChild(o);
+            });
+            bs.appendChild(bso);
+            c.appendChild(bs);
+
             c.appendChild(el('<div class="sec"><h4>Акцентный цвет</h4></div>'));
             const sw = el('<div class="swatches"></div>');
             ACCENT_PRESETS.forEach((col) => {
