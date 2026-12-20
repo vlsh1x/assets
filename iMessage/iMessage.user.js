@@ -105,6 +105,16 @@
         }
     }
 
+    // ======================================================================
+    // КАСТОМНОЕ НАЗВАНИЕ ВКЛАДКИ (TITLE)
+    // ======================================================================
+    function applyTitle() {
+        if (document.title && document.title !== 'iMessage') {
+            document.title = 'iMessage';
+        }
+    }
+
+
     async function loadAssets() {
         try {
             const [wp, ring, fav] = await Promise.all([
@@ -117,6 +127,7 @@
             faviconBlobUrl = fav;
             applyWallpaper();
             applyFavicon();
+            applyTitle();
         } catch (err) {
             console.error('[MAX Theme] Ошибка загрузки ресурсов:', err);
         }
@@ -298,31 +309,24 @@
             requestAnimationFrame(startObservers);
             return;
         }
-        applyWallpaper();
-        applyFavicon();
+        const syncUI = () => {
+            applyWallpaper();
+            applyFavicon();
+            applyTitle();
+            checkIncomingDialog();
+        };
+        syncUI();
         enhanceLinks();
         enhanceCodeBlocks();
-        const observer = new MutationObserver((mutations) => {
-            applyWallpaper();
-            applyFavicon();
-            checkIncomingDialog();
-            for (const m of mutations) {
-                for (const node of m.addedNodes) {
-                    if (node.nodeType === 1) {
-                        enhanceLinks(node);
-                        enhanceCodeBlocks(node);
-                    }
-                }
-            }
-        });
-        observer.observe(document.documentElement, { childList: true, subtree: true });
-        setInterval(() => {
-            applyWallpaper();
-            applyFavicon();
-            checkIncomingDialog();
-            enhanceLinks();
-            enhanceCodeBlocks();
-        }, 500);
+
+        new MutationObserver((mutations) => {
+            syncUI();
+            mutations.forEach(m => m.addedNodes.forEach(n => {
+                if (n.nodeType === 1) { enhanceLinks(n); enhanceCodeBlocks(n); }
+            }));
+        }).observe(document.documentElement, { childList: true, subtree: true });
+
+        setInterval(() => { syncUI(); enhanceLinks(); enhanceCodeBlocks(); }, 500);
     }
 
     loadAssets();
