@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iMessage
 // @namespace    https://github.com/vlsh1x/assets
-// @version      6.3.0
+// @version      6.3.1
 // @description  Additional script for the proper functioning of iMessage
 // @author       vlsh1x <https://github.com/vlsh1x>
 // @homepageURL  https://github.com/vlsh1x/assets/tree/main/iMessage
