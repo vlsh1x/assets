@@ -1,7 +1,14 @@
 // ==UserScript==
-// @name         MAX Web — Wallpaper, Ringtone, Favicon & Link Favicons
-// @namespace    max-custom-theme
-// @version      6.3
+// @name         iMessage
+// @namespace    https://github.com/vlsh1x/assets
+// @version      6.3.0
+// @description  Additional script for the proper functioning of iMessage
+// @author       vlsh1x <https://github.com/vlsh1x>
+// @homepageURL  https://github.com/vlsh1x/assets/tree/main/iMessage
+// @supportURL   https://github.com/vlsh1x/assets/issues
+// @updateURL    https://raw.githubusercontent.com/vlsh1x/assets/main/iMessage/iMessage.user.js
+// @downloadURL  https://raw.githubusercontent.com/vlsh1x/assets/main/iMessage/iMessage.user.js
+// @license      MIT
 // @match        *://web.max.ru/*
 // @match        *://max.ru/*
 // @grant        unsafeWindow
@@ -12,6 +19,7 @@
 // @connect      cdn.jsdelivr.net
 // @run-at       document-start
 // ==/UserScript==
+
 
 (function () {
     'use strict';
