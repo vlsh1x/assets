@@ -656,6 +656,14 @@ div:has(> .cropped > .scrollable .actionsMenuItem) {
     border: none !important;
     box-shadow: none !important;
 }
+.header.svelte-13fay8c {
+    background-color: rgba(10, 10, 14, 0.78) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+}
+.page.svelte-df046s {
+    background-color: rgba(8, 8, 11, 0.45) !important;
+    backdrop-filter: blur(18px) !important;
+}
 
 
 /* 2. Прозрачная ТОЛЬКО самая верхняя полоса заголовка ("Инфо"), не трогая аватарку */
