@@ -647,13 +647,16 @@ div:has(> .cropped > .scrollable .actionsMenuItem) {
     border: none !important;
     box-shadow: none !important;
 }
-    /* Убираем серую плашку с датой во вкладке "Медиа" */
+    
+/* Убираем серую плашку и наложение даты на вкладки при прокрутке "Медиа" */
 .month.svelte-14nbl1c {
+    position: static !important;
     background: transparent !important;
     background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
 }
+
 
 /* 2. Прозрачная ТОЛЬКО самая верхняя полоса заголовка ("Инфо"), не трогая аватарку */
 .layout.svelte-zkp0ld > header {
