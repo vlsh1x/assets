@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name           iMessage
 @namespace      https://github.com/vlsh1x/assets
-@version        1.0.3
+@version        1.2.0
 @description    Apple design for MAX
 @author         vlsh1x <https://github.com/vlsh1x>
 @homepageURL    https://github.com/vlsh1x/assets/tree/main/iMessage
@@ -100,6 +100,12 @@
     --bubbles-background-reaction-outside-my: #ffffff !important;
     --bubbles-text-reaction-inside-my: #09090b !important;
     --bubbles-text-reaction-outside-my: #09090b !important;
+
+    /* Реакции других участников тоже монохромные — не даем проявиться синему */
+    --bubbles-background-reaction-inside-others: rgba(255, 255, 255, 0.10) !important;
+    --bubbles-text-reaction-inside-others: #ffffff !important;
+    --bubbles-background-reaction-outside-others: rgba(255, 255, 255, 0.10) !important;
+    --bubbles-text-reaction-outside-others: #ffffff !important;
 }
 
 /* ==========================================================================
@@ -137,9 +143,26 @@
     --bubbles-text-reaction-inside-others: #09090b !important;
 }
 
+/* ==========================================================================
+   ПОЛИРОВКА ПУЗЫРЕЙ В СТИЛЕ APPLE: МЯГКИЕ МНОГОСЛОЙНЫЕ ТЕНИ И СТЕКЛЯННЫЕ ОБВОДКИ
+   ========================================================================== */
+
+/* Входящие (черные): тонкая светлая обводка по контуру + глубокая мягкая тень.
+   Обводка сделана через inset box-shadow, чтобы не менять геометрию пузыря. */
 .message:not(.message--isOut) .bubble:not(.bubble--hideBackground) {
     border: none !important;
-    box-shadow: none !important;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 1px 1px rgba(0, 0, 0, 0.30),
+        0 6px 18px rgba(0, 0, 0, 0.38) !important;
+}
+
+/* Исходящие (белые): чистый светлый пузырь с мягкой "парящей" тенью, как в iMessage */
+.message.message--isOut .bubble:not(.bubble--hideBackground) {
+    box-shadow:
+        0 1px 1px rgba(0, 0, 0, 0.18),
+        0 8px 22px rgba(0, 0, 0, 0.30) !important;
 }
 
 /* ==========================================================================
@@ -249,6 +272,8 @@ aside.aside {
 
 nav.navigation {
     background-color: rgba(6, 6, 8, 0.78) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
 }
 
 nav.navigation > .navigation {
@@ -257,6 +282,8 @@ nav.navigation > .navigation {
 
 aside.aside {
     background-color: rgba(9, 9, 13, 0.56) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
 }
 
 aside.aside > .aside,
@@ -553,26 +580,48 @@ button.button--primary:hover svg.shape path {
 
 /* 3. Сама капсула поля ввода (.composerContainer .composer) — темное стекло */
 .composerContainer .composer.svelte-nwz8cp {
-    background-color: rgba(12, 12, 16, 0.82) !important;
+    background-color: rgba(12, 12, 16, 0.72) !important;
     border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 8px 28px rgba(0, 0, 0, 0.55) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
 }
 
 /* Кнопка прокрутки вниз (стрелочка в круге) */
 .scrollButton.svelte-17fi2hf {
-    background-color: rgba(12, 12, 16, 0.88) !important;
+    background-color: rgba(12, 12, 16, 0.82) !important;
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
     color: #ffffff !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        0 10px 26px rgba(0, 0, 0, 0.55) !important;
+    backdrop-filter: blur(16px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(120%) !important;
+    transition: transform 0.18s cubic-bezier(0.25, 1, 0.3, 1), background-color 0.18s ease !important;
+}
+
+.scrollButton.svelte-17fi2hf:hover {
+    background-color: rgba(20, 20, 26, 0.92) !important;
+    transform: translateY(-1px) !important;
 }
 
 /* 4. Плавное появление сообщений без смещения верстки */
-@keyframes msg-fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
+@keyframes msg-entrance {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.995);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
 }
 
+/* Пружинная анимация появления; transform не влияет на раскладку, сетка не ломается */
 .message {
-    animation: msg-fade-in 0.16s ease-out !important;
+    animation: msg-entrance 0.22s cubic-bezier(0.25, 1, 0.3, 1) both !important;
 }
 
 /* ==========================================================================
@@ -611,7 +660,9 @@ div:has(> .cropped > .scrollable .actionsMenuItem) {
     backdrop-filter: blur(18px) saturate(120%) !important;
     -webkit-backdrop-filter: blur(18px) saturate(120%) !important;
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 12px 36px rgba(0, 0, 0, 0.65) !important;
 }
 
 .actionsMenuItem.svelte-151xbtg:hover {
@@ -656,13 +707,40 @@ div:has(> .cropped > .scrollable .actionsMenuItem) {
     border: none !important;
     box-shadow: none !important;
 }
+/* Плотное матовое стекло липкой панели вкладок («Участники | Медиа | Файлы»).
+   ГЛАВНОЕ: селектор .header.svelte-13fay8c БОЛЬШЕ НЕ входит в группу карточек
+   rgba(255,255,255,0.06) ниже по коду, поэтому его больше ничто не перебивает. */
 .header.svelte-13fay8c {
-    background-color: rgba(10, 10, 14, 0.78) !important;
+    background-color: rgba(10, 10, 14, 0.82) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
     backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
 }
 .page.svelte-df046s {
     background-color: rgba(8, 8, 11, 0.45) !important;
-    backdrop-filter: blur(18px) !important;
+    backdrop-filter: blur(18px) saturate(115%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(115%) !important;
+}
+
+/* Стеклянная шапка экрана «Настройки группового чата»: прозрачное матовое
+   стекло с размытием обоев, тонкой светлой границей и мягкой тенью */
+.page.svelte-df046s .header.svelte-nmm3le {
+    background-color: rgba(10, 10, 14, 0.42) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 8px 28px rgba(0, 0, 0, 0.35) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+}
+
+/* Внутренние обертки шапки — полностью прозрачные, чтобы стекло читалось чисто */
+.page.svelte-df046s .header.svelte-nmm3le > div,
+.page.svelte-df046s .header.svelte-nmm3le > div > div {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
 }
 
 
@@ -684,7 +762,8 @@ div:has(> .cropped > .scrollable .actionsMenuItem) {
     background-color: rgba(255, 255, 255, 0.07) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     border-radius: 16px !important;
-    transition: background-color 0.16s ease, transform 0.16s ease !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease !important;
 }
 
 .button.svelte-stlkg5:hover {
@@ -692,9 +771,10 @@ div:has(> .cropped > .scrollable .actionsMenuItem) {
     transform: translateY(-1px) !important;
 }
 
-/* 5. Карточки ("Описание", "Администраторы", "Участники") и поле поиска */
+/* 5. Карточки ("Описание", "Администраторы", "Участники") и поле поиска.
+   ФИКС КОНФЛИКТА: .header.svelte-13fay8c отсюда УДАЛЕН — у липкой панели
+   вкладок собственное плотное стекло (правило выше), а не заливка 0.06. */
 .cellList.svelte-529o7t,
-.header.svelte-13fay8c,
 .content.svelte-13fay8c {
     background-color: rgba(255, 255, 255, 0.06) !important;
     border: none !important;
@@ -707,6 +787,10 @@ div:has(> .cropped > .scrollable .actionsMenuItem) {
 }
 
 /* Плавная подсветка кликабельных строк */
+.cell--clickable.svelte-1vq7g9x {
+    transition: background-color 0.15s ease !important;
+}
+
 .cell--clickable.svelte-1vq7g9x:hover {
     background-color: rgba(255, 255, 255, 0.07) !important;
 }
@@ -789,6 +873,28 @@ aside.aside .header .titleWrapper {
 aside.aside .header .storiesStack--minified {
     --targetLeftOffset: 210px !important;
     margin-left: calc(65px * max(0, var(--compact-view-progress, 0))) !important;
+}
+
+/* ==========================================================================
+   ФИНАЛЬНАЯ ПОЛИРОВКА: ФОКУС, ДОСТУПНОСТЬ, ПЛАВНОСТЬ (СТРОГО МОНОХРОМ)
+   ========================================================================== */
+
+/* Деликатный монохромный фокус с клавиатуры вместо системной рамки */
+:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.55) !important;
+    outline-offset: 2px !important;
+}
+
+/* Уважение к системной настройке «Уменьшить движение» */
+@media (prefers-reduced-motion: reduce) {
+    .message,
+    .scrollButton.svelte-17fi2hf,
+    .button.svelte-stlkg5,
+    aside.aside .item,
+    .avatar.svelte-1gp4c0a {
+        animation: none !important;
+        transition: none !important;
+    }
 }
 
 
