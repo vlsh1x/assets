@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iMessage for MAX — Client X
 // @namespace    vlsh1x/assets/iMessage
-// @version      9.0.0
+// @version      9.1.0
 // @description  iMessage-клиент для MAX: тема + панель настроек (внешний вид, обои, звук, приватность, фишки), анти-телеметрия, кастомные иконки, код-блоки, фавиконы ссылок, свой рингтон.
 // @author       vlsh1x
 // @match        *://web.max.ru/*
@@ -59,6 +59,799 @@
     const INCOMING_SELECTOR = '[data-testid="calls:incoming-dialog"]';
 
     /* ======================================================================
+       ТЕМА ВСТРОЕНА В СКРИПТ (Stylus больше не обязателен).
+       Строка ниже заменяется билдером на полный CSS темы v6.
+       ====================================================================== */
+    const THEME_CSS = /* ВСТРОЕННАЯ ТЕМА (собирается build_userscript.py) */ `
+/* ══════════════════════════════════════════════════════════════════════
+   ВАЖНО — как это работает.
+   Тема больше не перекрашивает каждый элемент вручную. Она переопределяет
+   ПЕРЕМЕННЫЕ приложения (--bubbles-*, --float-*, --background-*) ровно там,
+   где их задаёт сам MAX — на контейнере [data-bubbles-variant="incoming|outgoing"].
+   Поэтому цитаты, ответы, упоминания, реакции, время, кнопки у ботов — всё
+   перекрашивается САМО и никогда не инвертируется (баг «тёмная цитата в белом
+   исходящем пузыре» физически невозможен).
+   Настройки пользователей прилетают через CSS-переменные --imx-*, которые
+   выставляет server.user.js v9 (панель настроек клиента).
+   Классы на <html>: .imx-privacy .imx-tails .imx-noanim .imx-compact
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ════════════ 0. ТОКЕНЫ ТЕМЫ (настройки клиента) ════════════ */
+:root {
+    /* accent — пункты меню, кнопки, ссылки, галочки прочтения */
+    --imx-accent:        #0A84FF;
+    --imx-accent-soft:   #6EB8FF;
+    --imx-accent-deep:   #0060DF;
+    --imx-radius:        18px;
+    --imx-font-scale:    1;
+    --imx-wallpaper:     none;
+    --imx-wallpaper-blur: 0px;
+    --imx-wallpaper-dim: 0.30;
+    --imx-glass:         rgba(16, 16, 20, 0.62);
+    --imx-glass-strong:  rgba(14, 14, 18, 0.80);
+    --imx-glass-border:  rgba(255, 255, 255, 0.09);
+    --imx-glass-hover:   rgba(255, 255, 255, 0.07);
+    --imx-glass-blur:    22px;
+    --imx-text-1:        #F5F5F7;
+    --imx-text-2:        rgba(245, 245, 247, 0.64);
+    --imx-text-3:        rgba(245, 245, 247, 0.40);
+    --imx-panel-bg:      rgba(22, 22, 26, 0.78);
+    --imx-danger:        #FF453A;
+    --imx-green:         #30D158;
+    --imx-yellow:        #FFD60A;
+}
+
+/* ════════════ 1. ПРОЗРАЧНАЯ ОБОЛОЧКА + ОБОИ ════════════ */
+html,
+body {
+    background: #0B0B0E !important;
+}
+
+/* слой обоев */
+body::before {
+    content: "";
+    position: fixed;
+    inset: -40px;                 /* запас под blur, чтобы не было светлой кромки */
+    z-index: -2;
+    pointer-events: none;
+    background-image: var(--imx-wallpaper, none),
+        radial-gradient(120% 90% at 20% 0%, #171a2e 0%, transparent 55%),
+        radial-gradient(110% 100% at 85% 100%, #101827 0%, transparent 60%),
+        linear-gradient(160deg, #0B0B10 0%, #0D0F16 50%, #0A0A0F 100%);
+    background-size: cover, cover, cover, cover;
+    background-position: center, center, center, center;
+    background-repeat: no-repeat;
+    filter: blur(var(--imx-wallpaper-blur, 0px)) saturate(1.12);
+    transition: filter 0.35s ease;
+}
+
+/* затемнение поверх обоев — читаемость */
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: rgba(0, 0, 0, var(--imx-wallpaper-dim, 0.30));
+}
+
+/* корневые контейнеры — прозрачные (реальные классы из дампа) */
+html body,
+.main,
+.openedChat,
+.openedChat > div,
+.scrollable,
+.scrollListScrollable,
+.scrollListContent,
+.content.scrollListContent {
+    background: transparent !important;
+    background-image: none !important;
+}
+
+/* ════════════ 2. БОКОВАЯ ПАНЕЛЬ (список чатов) ════════════ */
+nav.navigation,
+aside.aside {
+    background: var(--imx-glass) !important;
+    backdrop-filter: blur(var(--imx-glass-blur)) saturate(1.4);
+    -webkit-backdrop-filter: blur(var(--imx-glass-blur)) saturate(1.4);
+    border-color: var(--imx-glass-border) !important;
+    box-shadow: none !important;
+}
+
+nav.navigation {
+    border-right: 1px solid var(--imx-glass-border) !important;
+}
+
+aside.aside {
+    border-right: 1px solid var(--imx-glass-border) !important;
+}
+
+/* заголовок панели — брендирование iMessage */
+#aside-header-title,
+#aside-header-title::after {
+    letter-spacing: 0.02em;
+}
+
+#aside-header-title::after {
+    content: "iMessage" !important;
+}
+
+/* поиск — iOS-капсула */
+aside.aside .input,
+aside.aside input[type="text"],
+aside.aside input[type="search"] {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    border-radius: 10px !important;
+    color: var(--imx-text-1) !important;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+aside.aside .input:focus-within,
+aside.aside input:focus {
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25) !important;
+}
+
+aside.aside .input::placeholder,
+aside.aside input::placeholder {
+    color: var(--imx-text-3) !important;
+}
+
+/* ячейки списка чатов */
+.cell,
+[class*="chatListItem"] {
+    border-radius: 12px !important;
+    transition: background 0.15s ease;
+}
+
+.cell:hover {
+    background: var(--imx-glass-hover) !important;
+}
+
+.cell:active {
+    background: rgba(255, 255, 255, 0.12) !important;
+    transition: none;
+}
+
+/* активный чат — мягкая подсветка акцентом */
+.cell[class*="active"],
+.cell[class*="selected"],
+.cell[aria-current="true"],
+.cell[aria-current="page"] {
+    background: linear-gradient(100deg,
+            rgba(10, 132, 255, 0.28),
+            rgba(10, 132, 255, 0.14)) !important;
+    box-shadow: inset 0 0 0 1px rgba(10, 132, 255, 0.25);
+}
+
+/* ════════════ 3. ШАПКА ЧАТА + ЗАКРЕП ════════════ */
+.openedChat .topbar,
+.openedChat .headerWrapper {
+    background: linear-gradient(180deg,
+            rgba(14, 14, 18, 0.72),
+            rgba(14, 14, 18, 0.55)) !important;
+    backdrop-filter: blur(var(--imx-glass-blur)) saturate(1.4);
+    -webkit-backdrop-filter: blur(var(--imx-glass-blur)) saturate(1.4);
+    border-bottom: 1px solid var(--imx-glass-border) !important;
+    box-shadow: none !important;
+}
+
+/* закреплённое сообщение (реальный класс .pinned) */
+.pinned,
+.openedChat .pinbar {
+    background: rgba(20, 20, 26, 0.55) !important;
+    backdrop-filter: blur(18px) saturate(1.3);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    border-bottom: 1px solid var(--imx-glass-border) !important;
+    color: var(--imx-text-2) !important;
+}
+
+.pinned a,
+.pinned [class*="link"] {
+    color: var(--imx-accent) !important;
+}
+
+/* ════════════ 4. ПУЗЫРИ — ЯДРО ТЕМЫ (переменные варианта) ════════════ */
+
+/* ---------- 4.1 ИСХОДЯЩИЕ (справа, iMessage-синие) ---------- */
+[data-bubbles-variant="outgoing"] {
+    /* фон пузыря — градиент акцента */
+    --bubbles-background-bubble-gradient-step-1: #0A84FF !important;
+    --bubbles-background-bubble-gradient-step-2: #0B78E2 !important;
+    --bubbles-background-bubble-gradient-step-3: #0060DF !important;
+    --bubbles-background-bubble-gradient-step-1: var(--imx-accent) !important;
+    --bubbles-background-bubble-gradient-step-2: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-background-bubble-gradient-step-3: color-mix(in srgb, var(--imx-accent, #0A84FF) 74%, #001233) !important;
+    --bubbles-background-bubble-gradient-old-step-1: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-bubble-gradient-old-step-2: var(--imx-accent-deep, #0060DF) !important;
+
+    /* текст — белый на синем */
+    --bubbles-text-body: #FFFFFF !important;
+    --bubbles-text-time: #ffffffa8 !important;
+    --bubbles-text-author: #FFFFFF !important;
+    --bubbles-text-action: #FFFFFF !important;
+    --bubbles-text-action-fade: #ffffffcc !important;
+    --bubbles-text-comment: #FFFFFF !important;
+    --bubbles-text-link: #FFFFFF !important;
+    --bubbles-text-link-underline: #ffffffcc !important;
+    --bubbles-text-md-link: #FFFFFF !important;
+    --bubbles-text-forward-name: #fffc !important;
+    --bubbles-text-forward-label: #ffffffa8 !important;
+    --bubbles-text-body-secondary: #ffffffd9 !important;
+
+    /* ЦИТАТЫ/ОТВЕТЫ внутри исходящего — светлое полупрозрачное стекло */
+    --bubbles-text-reply-name: #FFFFFF !important;
+    --bubbles-text-reply-body: #ffffffb3 !important;
+    --bubbles-stroke-reply: #ffffff85 !important;
+    --bubbles-stroke-reply-outside: var(--imx-accent, #0A84FF) !important;
+    --bubbles-icon-reply: #ffffff8c !important;
+    --bubbles-icon-reply-forwarded: #ffffff8c !important;
+    --bubbles-icon-verification-reply-name: #fffc !important;
+    --bubbles-icon-verification-reply-body: #ffffff70 !important;
+
+    /* упоминания, кнопки, вторичные поверхности */
+    --bubbles-background-mention: #ffffff2e !important;
+    --bubbles-background-mention-pressed: #ffffff45 !important;
+    --bubbles-background-action: var(--imx-accent-deep, #0060DF) !important;
+    --bubbles-background-action-fade: #ffffff2b !important;
+    --bubbles-background-action-secondary: #ffffff24 !important;
+    --bubbles-background-surface-secondary: #ffffff1f !important;
+    --bubbles-background-icon-item: #ffffff24 !important;
+    --bubbles-background-icon-item-negative: #ff5d5d33 !important;
+    --bubbles-background-bot-button-default: #ffffff40 !important;
+    --bubbles-background-bot-button-hovered: #ffffff4d !important;
+    --bubbles-background-bot-button-pressed: #ffffff4d !important;
+    --bubbles-background-bot-button-loading: #ffffff40 !important;
+    --bubbles-background-text-focus: #00123340 !important;
+
+    /* реакции */
+    --bubbles-background-reaction-inside-my: #FFFFFF !important;
+    --bubbles-text-reaction-inside-my: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-reaction-inside-others: #ffffff2e !important;
+    --bubbles-text-reaction-inside-others: #FFFFFF !important;
+    --bubbles-background-reaction-outside-my: #ffffff1f !important;
+    --bubbles-text-reaction-outside-my: #FFFFFF !important;
+    --bubbles-background-reaction-outside-others: #ffffff1f !important;
+    --bubbles-text-reaction-outside-others: #FFFFFF !important;
+    --bubbles-text-numberreactionyou: #FFFFFF !important;
+    --bubbles-text-numberreactionother: #ffffffcc !important;
+}
+
+/* ---------- 4.2 ВХОДЯЩИЕ (слева, тёмное стекло) ---------- */
+[data-bubbles-variant="incoming"] {
+    /* полупрозрачное тёмное стекло — сквозь него видны обои */
+    --bubbles-background-bubble-gradient-step-1: #313138E8 !important;
+    --bubbles-background-bubble-gradient-step-2: #292930E0 !important;
+    --bubbles-background-bubble-gradient-step-3: #212128D9 !important;
+    --bubbles-background-bubble-gradient-old-step-1: #313138E8 !important;
+    --bubbles-background-bubble-gradient-old-step-2: #212128D9 !important;
+
+    --bubbles-text-body: #F5F5F7 !important;
+    --bubbles-text-time: #ffffff9e !important;
+    --bubbles-text-author: #F5F5F7 !important;
+    --bubbles-text-action: var(--imx-accent-soft, #6EB8FF) !important;
+    --bubbles-text-comment: var(--imx-accent-soft, #6EB8FF) !important;
+    --bubbles-text-link: var(--imx-accent-soft, #6EB8FF) !important;
+    --bubbles-text-link-underline: var(--imx-accent-soft, #6EB8FF) !important;
+    --bubbles-text-md-link: var(--imx-accent-soft, #6EB8FF) !important;
+    --bubbles-text-forward-name: #fffc !important;
+    --bubbles-text-forward-label: #ffffff9e !important;
+    --bubbles-text-body-secondary: #ffffff85 !important;
+
+    --bubbles-text-reply-name: var(--imx-accent-soft, #6EB8FF) !important;
+    --bubbles-text-reply-body: #ffffff9e !important;
+    --bubbles-stroke-reply: #ffffff59 !important;
+    --bubbles-stroke-reply-outside: var(--imx-accent, #0A84FF) !important;
+    --bubbles-icon-reply: #ffffff75 !important;
+    --bubbles-icon-reply-forwarded: #ffffff75 !important;
+
+    --bubbles-background-mention: #ffffff1f !important;
+    --bubbles-background-mention-pressed: #ffffff2e !important;
+    --bubbles-background-action: var(--imx-accent, #0A84FF) !important;
+    --bubbles-background-action-fade: #0A84FF3d !important;
+    --bubbles-background-action-secondary: #ffffff1a !important;
+    --bubbles-background-surface-secondary: #ffffff14 !important;
+    --bubbles-background-icon-item: #ffffff1a !important;
+    --bubbles-background-icon-item-negative: #ff5d5d2b !important;
+    --bubbles-background-bot-button-default: #ffffff2e !important;
+    --bubbles-background-bot-button-hovered: #ffffff3d !important;
+    --bubbles-background-bot-button-pressed: #ffffff3d !important;
+    --bubbles-background-bot-button-loading: #ffffff2e !important;
+
+    --bubbles-background-reaction-inside-my: var(--imx-accent, #0A84FF) !important;
+    --bubbles-text-reaction-inside-my: #FFFFFF !important;
+    --bubbles-background-reaction-inside-others: #ffffff1f !important;
+    --bubbles-text-reaction-inside-others: #FFFFFF !important;
+    --bubbles-background-reaction-outside-my: #ffffff1a !important;
+    --bubbles-text-reaction-outside-my: #FFFFFF !important;
+    --bubbles-background-reaction-outside-others: #ffffff1a !important;
+    --bubbles-text-reaction-outside-others: #FFFFFF !important;
+}
+
+/* ---------- 4.3 ГЕОМЕТРИЯ ПУЗЫРЕЙ ---------- */
+.bubble {
+    border-radius: var(--imx-radius, 18px) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28),
+        0 6px 18px -8px rgba(0, 0, 0, 0.45) !important;
+    backdrop-filter: blur(10px) saturate(1.25);
+    -webkit-backdrop-filter: blur(10px) saturate(1.25);
+    transition: box-shadow 0.2s ease, transform 0.12s ease;
+}
+
+.bubble:active {
+    transform: scale(0.995);
+}
+
+/* пузыри без фона (стикеры, медиа, цитаты снаружи) — без тени */
+.bubble--hideBackground {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* «хвостики» iMessage на последнем пузыре группы (класс .imx-tails ставит userscript) */
+html.imx-tails .bordersWrapper--undefined--right .bubble,
+html.imx-tails .bordersWrapper--bottom--right .bubble {
+    border-bottom-right-radius: 6px !important;
+}
+
+html.imx-tails .bordersWrapper--undefined--left .bubble,
+html.imx-tails .bordersWrapper--bottom--left .bubble {
+    border-bottom-left-radius: 6px !important;
+}
+
+/* ---------- 4.4 ЦИТАТЫ (кликабельные) ---------- */
+.bubble .mark {
+    border-radius: 10px !important;
+    padding-right: var(--size-8, 8px) !important;
+    transition: background 0.15s ease;
+}
+
+.bubble .mark:hover {
+    background: rgba(255, 255, 255, 0.10) !important;
+}
+
+[data-bubbles-variant="outgoing"] .mark .name,
+[data-bubbles-variant="outgoing"] .mark .author {
+    color: var(--bubbles-text-reply-name, #fff) !important;
+}
+
+[data-bubbles-variant="outgoing"] .mark span.text {
+    color: var(--bubbles-text-reply-body, #ffffffb3) !important;
+}
+
+/* удалённые сообщения */
+.mark--removed .removed {
+    font-style: italic;
+    opacity: 0.75;
+}
+
+/* ---------- 4.5 ВРЕМЯ И СТАТУСЫ ---------- */
+.meta .text {
+    color: var(--bubbles-text-time, #ffffff9e) !important;
+}
+
+.indicators svg {
+    color: var(--imx-accent-soft, #6EB8FF);
+}
+
+/* ---------- 4.6 ИМЕНА АВТОРОВ В ГРУППАХ ---------- */
+.bubbleContent > .header .name {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* размер текста сообщений (настройка клиента) */
+.history span.text[data-message-markup] {
+    font-size: calc(15px * var(--imx-font-scale, 1));
+}
+
+/* ════════════ 5. СИСТЕМНЫЕ КАПСУЛЫ (даты, «Сегодня») ════════════ */
+.systemCapsule,
+.capsuleSeparator span {
+    background: rgba(20, 20, 26, 0.62) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--imx-glass-border) !important;
+    border-radius: 999px !important;
+    color: var(--imx-text-2) !important;
+    font-weight: 600 !important;
+    padding: 4px 14px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* ════════════ 6. КОМПОЗЕР (поле ввода) ════════════ */
+.composerContainer,
+.composerContainer .composer,
+.composerBarContainer {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.composerContainer .composer {
+    background: var(--imx-glass-strong) !important;
+    backdrop-filter: blur(var(--imx-glass-blur)) saturate(1.4);
+    -webkit-backdrop-filter: blur(var(--imx-glass-blur)) saturate(1.4);
+    border: 1px solid var(--imx-glass-border) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+.composer textarea,
+.composer [contenteditable="true"] {
+    color: var(--imx-text-1) !important;
+    caret-color: var(--imx-accent) !important;
+}
+
+.composer textarea::placeholder,
+.composer [contenteditable="true"]:empty::before {
+    color: var(--imx-text-3) !important;
+}
+
+/* кнопка отправки — акцент */
+.composer button[class*="send"],
+.composer [data-testid*="send"] {
+    background: var(--imx-accent) !important;
+    border-radius: 999px !important;
+}
+
+/* зона перетаскивания файлов */
+.droparea {
+    background: rgba(10, 132, 255, 0.10) !important;
+    border: 1.5px dashed rgba(10, 132, 255, 0.45) !important;
+    border-radius: 16px !important;
+}
+
+.droparea .title {
+    color: var(--imx-accent-soft, #6EB8FF) !important;
+}
+
+/* ════════════ 7. МЕНЮ, ДИАЛОГИ, ПОДСКАЗКИ (role-селекторы — стабильны) ════════════ */
+[role="menu"],
+[role="dialog"]:not([data-testid="calls:incoming-dialog"]),
+[role="listbox"],
+[role="tooltip"],
+.popover,
+[class*="dropdown"] {
+    background: var(--imx-panel-bg) !important;
+    backdrop-filter: blur(28px) saturate(1.5);
+    -webkit-backdrop-filter: blur(28px) saturate(1.5);
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 18px 60px -12px rgba(0, 0, 0, 0.65) !important;
+    color: var(--imx-text-1) !important;
+}
+
+[role="menuitem"],
+[role="option"] {
+    border-radius: 8px !important;
+    color: var(--imx-text-1) !important;
+    transition: background 0.12s ease;
+}
+
+[role="menuitem"]:hover,
+[role="option"]:hover,
+[role="menuitem"][aria-selected="true"] {
+    background: rgba(255, 255, 255, 0.10) !important;
+}
+
+[role="tooltip"] {
+    font-size: 12px !important;
+    padding: 6px 10px !important;
+}
+
+/* тосты */
+[class*="toast"],
+[class*="snackbar"] {
+    background: var(--imx-panel-bg) !important;
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--imx-glass-border) !important;
+    border-radius: 14px !important;
+    color: var(--imx-text-1) !important;
+    box-shadow: 0 14px 44px -10px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* ════════════ 8. НАСТРОЙКИ MAX (внутренняя страница) ════════════ */
+[class*="settings"],
+[class*="settings"] [class*="section"],
+[class*="settings"] [class*="card"] {
+    background: transparent !important;
+}
+
+[class*="settings"] [class*="item"],
+[class*="settings"] [class*="row"] {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid var(--imx-glass-border) !important;
+    border-radius: 12px !important;
+}
+
+/* переключатели — iOS-стиль */
+input[type="checkbox"],
+[role="switch"] {
+    accent-color: var(--imx-accent) !important;
+}
+
+/* ════════════ 9. БЕСЕДЫ ЗВОНКОВ ════════════ */
+[data-testid="calls:incoming-dialog"] {
+    background: var(--imx-panel-bg) !important;
+    backdrop-filter: blur(32px) saturate(1.5);
+    -webkit-backdrop-filter: blur(32px) saturate(1.5);
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 30px 90px -20px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(255, 255, 255, 0.05) inset !important;
+}
+
+[data-testid="calls:incoming-dialog"] button[class*="accept"],
+[data-testid="calls:incoming-dialog"] button[class*="answer"] {
+    background: var(--imx-green) !important;
+}
+
+[data-testid="calls:incoming-dialog"] button[class*="decline"],
+[data-testid="calls:incoming-dialog"] button[class*="reject"] {
+    background: var(--imx-danger) !important;
+}
+
+/* ════════════ 10. КОД-БЛОКИ (userscript-обёртки) ════════════ */
+.max-code-wrapper {
+    background: rgba(0, 0, 0, 0.42) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+    margin: 6px 0;
+}
+
+.max-code-wrapper pre,
+.max-code-wrapper code {
+    background: transparent !important;
+    color: #E8E8ED !important;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    margin: 0 !important;
+    padding: 12px 14px !important;
+    overflow-x: auto;
+}
+
+.max-copy-code-btn {
+    background: rgba(255, 255, 255, 0.10) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 8px !important;
+    color: var(--imx-text-2) !important;
+    cursor: pointer;
+    font-size: 11px !important;
+    padding: 3px 10px !important;
+    transition: all 0.15s ease;
+}
+
+.max-copy-code-btn:hover {
+    background: rgba(255, 255, 255, 0.18) !important;
+    color: var(--imx-text-1) !important;
+}
+
+/* ════════════ 11. УСИЛЕННЫЕ ССЫЛКИ (userscript) ════════════ */
+a.max-enhanced-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: inherit !important;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.35);
+    text-underline-offset: 3px;
+    border-radius: 4px;
+    transition: text-decoration-color 0.15s ease;
+}
+
+a.max-enhanced-link:hover {
+    text-decoration-color: rgba(255, 255, 255, 0.8);
+}
+
+a.max-enhanced-link img.max-favicon {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    vertical-align: -2px;
+    background: rgba(255, 255, 255, 0.12);
+    object-fit: cover;
+}
+
+/* превью ссылок в пузырях */
+[class*="linkPreview"],
+[class*="urlPreview"] {
+    background: rgba(0, 0, 0, 0.25) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+}
+
+/* ════════════ 12. РЕАКЦИИ И ПАНЕЛЬ РЕАКЦИЙ ════════════ */
+.reactionsBar,
+[class*="reactions-bar"],
+[class*="reactionPicker"] {
+    background: var(--imx-panel-bg) !important;
+    backdrop-filter: blur(26px) saturate(1.5);
+    -webkit-backdrop-filter: blur(26px) saturate(1.5);
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 999px !important;
+    box-shadow: 0 14px 44px -10px rgba(0, 0, 0, 0.6) !important;
+}
+
+.reaction,
+[class*="reaction"] {
+    transition: transform 0.15s ease;
+}
+
+.reaction:hover {
+    transform: scale(1.18);
+}
+
+/* «печатает…» */
+[class*="typing"] {
+    color: var(--imx-text-2) !important;
+}
+
+/* ════════════ 13. МЕДИА ════════════ */
+.sticker,
+.bubble img,
+.bubble video,
+.bubble [class*="media"] {
+    border-radius: 14px !important;
+}
+
+.bubble--hideBackground img,
+.bubble--hideBackground video {
+    border-radius: var(--imx-radius, 18px) !important;
+}
+
+/* галерея-превью альбома */
+[class*="album"] img,
+[class*="album"] video {
+    object-fit: cover;
+}
+
+/* ════════════ 14. СКРОЛЛБАРЫ ════════════ */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.32);
+    background-clip: padding-box;
+}
+
+/* ════════════ 15. РЕЖИМ ПРИВАТНОСТИ (.imx-privacy от userscript) ════════════ */
+html.imx-privacy .cell img,
+html.imx-privacy .cell .name,
+html.imx-privacy .authorAvatar img,
+html.imx-privacy .avatar,
+html.imx-privacy .pinned,
+html.imx-privacy span.text[data-message-markup],
+html.imx-privacy .mark .text,
+html.imx-privacy .composer textarea,
+html.imx-privacy .composer [contenteditable="true"] {
+    filter: blur(7px) saturate(0.8);
+    transition: filter 0.25s ease;
+}
+
+html.imx-privacy:hover .cell,
+html.imx-privacy .composer:focus-within textarea,
+html.imx-privacy .composer:focus-within [contenteditable="true"] {
+    filter: none;
+}
+
+/* ════════════ 16. АНИМАЦИИ ════════════ */
+html.imx-noanim *,
+html.imx-noanim *::before,
+html.imx-noanim *::after {
+    transition: none !important;
+    animation: none !important;
+}
+
+/* появление новых пузырей */
+@keyframes imx-bubble-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.history [data-bubbles-variant] {
+    animation: imx-bubble-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+/* компактный режим (.imx-compact) */
+html.imx-compact .bubble {
+    box-shadow: none !important;
+}
+
+html.imx-compact .history .block {
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+}
+
+/* ════════════ 17. A11Y И ФОЛБЭКИ ════════════ */
+:focus-visible {
+    outline: 2px solid var(--imx-accent, #0A84FF) !important;
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+
+    nav.navigation,
+    aside.aside,
+    .openedChat .topbar,
+    .openedChat .headerWrapper,
+    .composerContainer .composer,
+    [role="menu"],
+    [role="dialog"],
+    .systemCapsule,
+    .pinned {
+        background: rgba(18, 18, 23, 0.96) !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* выделение текста — акцент */
+::selection {
+    background: rgba(10, 132, 255, 0.45);
+    color: #fff;
+}
+
+/* ════════════ 18. ФОРС-ДАРК: даже если MAX в светлой схеме ════════════ */
+:root[data-color-scheme="light"] [data-bubbles-variant="incoming"],
+:root[data-color-scheme="light"] [data-bubbles-variant="outgoing"] {
+    /* переменные заданы выше — здесь лишь гарантия текста хрома */
+}
+
+:root[data-color-scheme="light"] body {
+    background: #0B0B0E !important;
+}
+
+/* панель настроек клиента (DOM создаёт server.user.js v9) */
+#imx-panel,
+#imx-fab {
+    all: initial;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+        Roboto, "Helvetica Neue", Arial, sans-serif !important;
+}
+`;
+
+    /* ======================================================================
        НАСТРОЙКИ (значения по умолчанию + движок)
        ====================================================================== */
     const DEFAULTS = {
@@ -84,7 +877,7 @@
         forceDark: true,
         // фишки
         customFaviconUrl: '',
-        titleText: 'iMessage',
+        titleText: '',               // пусто = не трогать заголовок вкладки
         codeBlocks: true,
         linkFavicons: true
     };
@@ -248,18 +1041,39 @@
     let uiAudioCtx = null;
 
     /* ======================================================================
-       АНТИ-ТЕЛЕМЕТРИЯ
+       АНТИ-ТЕЛЕМЕТРИЯ — только по хостам, свой домен никогда не блокируется
        ====================================================================== */
-    const TELEMETRY_RE = /(telemetr|analytics|analytic|metrics?|sentry|appmetrica|mc\.yandex|metrika|googletagmanager|gtag\/js|doubleclick|adsystem|adservice|adsense|amplitude|mixpanel|segment\.(io|com)|crashlytics|flurry|branch\.io|appsflyer|adjust\.com|\/collect\?|\/collect$|\/beacon|\/telemetry|\/tracking|\/statsig|posthog)/i;
+    const TRACKER_HOSTS = [
+        'sentry.io', 'sentry-cdn.com', 'getsentry.com',
+        'google-analytics.com', 'googletagmanager.com', 'googletagservices.com',
+        'doubleclick.net', 'googleadservices.com',
+        'appmetrica.ru', 'mc.yandex.ru', 'an.yandex.ru', 'ad.metrika.cc',
+        'amplitude.com', 'mixpanel.com', 'segment.io', 'segment.com', 'statsig.com',
+        'posthog.com', 'crashlytics.com', 'flurry.com', 'branch.io', 'appsflyer.com',
+        'adjust.com', 'datadoghq.com', 'bugsnag.com', 'hotjar.com', 'fullstory.com',
+        'clarity.ms', 'top100.ru', 'adriver.ru', 'adfox.ru', 'admachine.io',
+        'criteo.com', 'taboola.com', 'outbrain.com', 'facebook.net', 'connect.facebook.com'
+    ];
+    const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const TRACKER_HOST_RE = new RegExp('(^|\\.)(' + TRACKER_HOSTS.map(escapeRe).join('|') + ')$', 'i');
     let blockedCount = 0;
     const blockedListeners = new Set();
+
+    function isOwnOrigin(urlStr) {
+        try {
+            const u = new URL(urlStr, location.href);
+            return u.hostname === location.hostname || u.hostname.endsWith('.max.ru') || u.hostname.endsWith('.vk.com');
+        } catch (e) { return true; }
+    }
 
     function isTelemetryUrl(url) {
         try {
             if (!url) return false;
             const u = String(url);
-            if (u.startsWith('blob:') || u.startsWith('data:')) return false;
-            return TELEMETRY_RE.test(u);
+            if (u.startsWith('blob:') || u.startsWith('data:') || u.startsWith('wss://localhost.invalid')) return false;
+            if (isOwnOrigin(u)) return false;          // свой API — никогда не трогаем
+            const hostname = new URL(u, location.href).hostname;
+            return TRACKER_HOST_RE.test(hostname);
         } catch (e) { return false; }
     }
 
@@ -270,6 +1084,9 @@
     }
 
     function installAntiTelemetry() {
+        if (!settings.antiTelemetry) return;
+        try {
+
         const win = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
         // fetch
@@ -346,6 +1163,26 @@
         }
 
         log('Анти-телеметрия установлена');
+        } catch (e) {
+            error('Анти-телеметрия не установлена (не критично):', e);
+        }
+    }
+
+    /* ======================================================================
+       ВСТРОЕННАЯ ТЕМА + СОВМЕСТИМОСТЬ С STYLUS
+       ====================================================================== */
+    function injectTheme() {
+        try {
+            if (!THEME_CSS || THEME_CSS === '__IMX_THEME_CSS__') return;
+            if (document.getElementById('imx-embedded-theme')) return;
+            const style = document.createElement('style');
+            style.id = 'imx-embedded-theme';
+            style.textContent = THEME_CSS;
+            (document.head || document.documentElement).appendChild(style);
+            log('Встроенная тема применена, байт:', THEME_CSS.length);
+        } catch (e) {
+            error('injectTheme:', e);
+        }
     }
 
     /* ======================================================================
@@ -378,13 +1215,58 @@
     /* ======================================================================
        ОБОИ
        ====================================================================== */
+    // Хосты для обоев: совместимость со старым CSS v5 (там использовался <img>)
+    const WALLPAPER_HOSTS = ['.background', '.history.svelte-3850xr', '.openedChat.svelte-1prjz03', 'main'];
+    let wallpaperImg = null;
+
     function applyWallpaper() {
         const root = document.documentElement;
         if (wallpaperBlobUrl) {
             root.style.setProperty('--imx-wallpaper', `url("${wallpaperBlobUrl}")`);
+            root.style.setProperty('--custom-wallpaper', `url("${wallpaperBlobUrl}")`, 'important');
         } else if (settings.wallpaperMode === 'none') {
             root.style.setProperty('--imx-wallpaper', 'none');
         }
+        injectWallpaperImg();
+    }
+
+    // <img>-вариант для старого Stylus-CSS v5 (если пользователь ещё не обновил стиль)
+    function injectWallpaperImg() {
+        if (!wallpaperBlobUrl) return;
+        try {
+            let bg = null;
+            for (const sel of WALLPAPER_HOSTS) {
+                bg = document.querySelector(sel);
+                if (bg) break;
+            }
+            if (!bg) return;
+
+            if (!wallpaperImg || !bg.contains(wallpaperImg)) {
+                wallpaperImg = bg.querySelector('#max-custom-wp-img');
+                if (!wallpaperImg) {
+                    wallpaperImg = document.createElement('img');
+                    wallpaperImg.id = 'max-custom-wp-img';
+                    wallpaperImg.alt = '';
+                    wallpaperImg.setAttribute('aria-hidden', 'true');
+                    wallpaperImg.draggable = false;
+                    const isAppLayer = bg.classList.contains('background');
+                    Object.assign(wallpaperImg.style, {
+                        position: isAppLayer ? 'fixed' : 'absolute',
+                        inset: '0',
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        zIndex: '0',
+                        pointerEvents: 'none'
+                    });
+                    bg.prepend(wallpaperImg);
+                }
+            }
+            if (wallpaperImg.src !== wallpaperBlobUrl) {
+                wallpaperImg.src = wallpaperBlobUrl;
+                wallpaperImg.decode && wallpaperImg.decode().catch(() => {});
+            }
+        } catch (e) { /* не критично */ }
     }
 
     async function resolveWallpaper() {
@@ -419,11 +1301,14 @@
     }
 
     function applyFaviconAndTitle() {
-        const label = settings.titleText || DEFAULTS.titleText;
-        const unread = extractUnreadCount(document.title);
-        const targetTitle = unread ? `(${unread.count}) ${label}` : label;
-        if (document.title !== targetTitle) {
-            document.title = targetTitle;
+        const label = (settings.titleText || '').trim();
+        // Заголовок трогаем ТОЛЬКО если пользователь задал свой текст
+        if (label) {
+            const unread = extractUnreadCount(document.title);
+            const targetTitle = unread ? `(${unread.count}) ${label}` : label;
+            if (document.title !== targetTitle) {
+                document.title = targetTitle;
+            }
         }
 
         const iconSrc = customFaviconBlobUrl || faviconBlobUrl;
@@ -1376,8 +2261,9 @@
     }, true);
 
     loadSettings();
-    installAntiTelemetry();
-    applySettings();
-    loadAssets();
-    startObservers();
+    injectTheme();
+    try { installAntiTelemetry(); } catch (e) { error('antiTelemetry:', e); }
+    try { applySettings(); } catch (e) { error('applySettings:', e); }
+    try { loadAssets(); } catch (e) { error('loadAssets:', e); }
+    try { startObservers(); } catch (e) { error('startObservers:', e); }
 })();
