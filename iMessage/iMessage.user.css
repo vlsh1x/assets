@@ -1,8 +1,18 @@
-/* ==========================================================================
-   MAX WEB — TRUE PITCH BLACK, CONTRAST BUBBLES & CLEAN FAVICON LINKS
-   ========================================================================== */
+/* ==UserStyle==
+@name           iMessage
+@namespace      https://github.com/vlsh1x/assets
+@version        1.0.0
+@description    Apple design for MAX
+@author         vl1shx <https://github.com/vlsh1x>
+@homepageURL    https://github.com/vlsh1x/assets/tree/main/iMessage
+@supportURL     https://github.com/vlsh1x/assets /issues
+@updateURL      https://raw.githubusercontent.com/vlsh1x/assets/main/iMessage/iMessage.user.css
+@license        MIT
+==/UserStyle== */
 
-:root, body, .app, [data-theme], [data-color-theme] {
+@-moz-document domain("web.max.ru") {
+
+    :root, body, .app, [data-theme], [data-color-theme] {
     /* 1. СИСТЕМНЫЙ ШРИФТ ИНТЕРФЕЙСА */
     --font-family-base: "Segoe UI Variable Text", "SF Pro Text", "Inter", system-ui, -apple-system, sans-serif !important;
     --font-family-headers: "Segoe UI Variable Display", "SF Pro Display", "Inter", system-ui, -apple-system, sans-serif !important;
@@ -761,4 +771,7 @@ aside.aside .header .titleWrapper {
 aside.aside .header .storiesStack--minified {
     --targetLeftOffset: 210px !important;
     margin-left: calc(65px * max(0, var(--compact-view-progress, 0))) !important;
+}
+
+
 }
