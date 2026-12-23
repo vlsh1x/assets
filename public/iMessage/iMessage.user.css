@@ -1,0 +1,901 @@
+/* ==UserStyle==
+@name           iMessage
+@namespace      https://github.com/vlsh1x/assets
+@version        1.2.0
+@description    Apple design for MAX
+@author         vlsh1x <https://github.com/vlsh1x>
+@homepageURL    https://github.com/vlsh1x/assets/tree/main/iMessage
+@supportURL     https://github.com/vlsh1x/assets/issues
+@updateURL      https://raw.githubusercontent.com/vlsh1x/assets/main/iMessage/iMessage.user.css
+@license        MIT
+==/UserStyle== */
+
+@-moz-document domain("web.max.ru") {
+
+    :root, body, .app, [data-theme], [data-color-theme] {
+    /* 1. СИСТЕМНЫЙ ШРИФТ ИНТЕРФЕЙСА */
+    --font-family-base: "Segoe UI Variable Text", "SF Pro Text", "Inter", system-ui, -apple-system, sans-serif !important;
+    --font-family-headers: "Segoe UI Variable Display", "SF Pro Display", "Inter", system-ui, -apple-system, sans-serif !important;
+    --font: "Segoe UI Variable Text", "SF Pro Text", "Inter", system-ui, -apple-system, sans-serif !important;
+
+    /* 2. ГЛУБОКИЙ ЧЕРНЫЙ ИНТЕРФЕЙС И ПРОФИЛЬ */
+    --background-surface: #060608 !important;
+    --background-primary: #0a0a0d !important;
+    --background-secondary: #111116 !important;
+    --background-card: #111116 !important;
+    --background-themed-fade: rgba(255, 255, 255, 0.08) !important;
+
+    /* Всплывающие окна, модалки */
+    --float-modal: #0c0c10 !important;
+    --float-primary-flat: #0c0c10 !important;
+    --float-primary-blur: rgba(12, 12, 16, 0.94) !important;
+    --float-surface-flat: #08080b !important;
+    --float-surface-blur: rgba(8, 8, 11, 0.94) !important;
+    --float-glass-primary-flat: #111116 !important;
+    --float-glass-surface-flat: #111116 !important;
+
+    /* 3. СТРОГИЙ МОНОХРОМ */
+    --text-themed: #e4e4e7 !important;
+    --text-themed-contrast: #ffffff !important;
+    --states-text-themed-hover: #ffffff !important;
+    --states-text-themed-pressed: #d4d4d8 !important;
+
+    --icon-themed: #e4e4e7 !important;
+    --icon-themed-contrast: #ffffff !important;
+    --states-icon-themed-hover: #ffffff !important;
+    --states-icon-themed-pressed: #d4d4d8 !important;
+
+    --stroke-themed: rgba(255, 255, 255, 0.25) !important;
+    --controls-active: #e4e4e7 !important;
+    --tabbar-active: #ffffff !important;
+    --chips-active: #24242d !important;
+    --chips-default: #14141a !important;
+
+    --button-primary: #1a1a21 !important;
+    --button-secondary: #15151b !important;
+    --button-secondary-surface: #15151b !important;
+    --button-background-color: #1a1a21 !important;
+    --states-button-primary-hover: #262630 !important;
+    --states-button-primary-pressed: #30303c !important;
+    --bubbles-system-button-themed: #1a1a21 !important;
+    --states-bubbles-system-button-themed-hover: #262630 !important;
+
+    --counter-themed: #24242d !important;
+    --chat-search-highlight: #3f3f4a !important;
+    --verification-themed: #e4e4e7 !important;
+    --swipe-actions-unread: #24242d !important;
+}
+
+::selection {
+    background-color: #3f3f46 !important;
+    color: #ffffff !important;
+}
+
+[data-bubbles-variant="outgoing"] ::selection {
+    background-color: #18181b !important;
+    color: #ffffff !important;
+}
+
+/* ==========================================================================
+   ВХОДЯЩИЕ (ЧУЖИЕ) СООБЩЕНИЯ — ЧЕРНЫЕ С БЕЛЫМ ТЕКСТОМ
+   ========================================================================== */
+[data-bubbles-variant="incoming"] {
+    --bubbles-background-bubble: #0b0b0f !important;
+    --bubbles-background-bubble-gradient-step-1: #0b0b0f !important;
+    --bubbles-background-bubble-gradient-step-2: #0b0b0f !important;
+    --bubbles-background-bubble-gradient-step-3: #0b0b0f !important;
+    --bubbles-background-bubble-gradient-old-step-1: #0b0b0f !important;
+    --bubbles-background-bubble-gradient-old-step-2: #0b0b0f !important;
+
+    --bubbles-text-body: #ffffff !important;
+    --bubbles-text-body-secondary: rgba(255, 255, 255, 0.65) !important;
+    --bubbles-text-time: rgba(255, 255, 255, 0.55) !important;
+    --bubbles-text-action: #e4e4e7 !important;
+    --bubbles-text-comment: #e4e4e7 !important;
+    --bubbles-text-link: #ffffff !important;
+    --bubbles-text-md-link: #e4e4e7 !important;
+    --bubbles-icon-comment: #e4e4e7 !important;
+
+    --bubbles-background-reaction-inside-my: #ffffff !important;
+    --bubbles-background-reaction-outside-my: #ffffff !important;
+    --bubbles-text-reaction-inside-my: #09090b !important;
+    --bubbles-text-reaction-outside-my: #09090b !important;
+
+    /* Реакции других участников тоже монохромные — не даем проявиться синему */
+    --bubbles-background-reaction-inside-others: rgba(255, 255, 255, 0.10) !important;
+    --bubbles-text-reaction-inside-others: #ffffff !important;
+    --bubbles-background-reaction-outside-others: rgba(255, 255, 255, 0.10) !important;
+    --bubbles-text-reaction-outside-others: #ffffff !important;
+}
+
+/* ==========================================================================
+   ИСХОДЯЩИЕ (ТВОИ) СООБЩЕНИЯ — БЕЛЫЕ С ЧЕРНЫМ ТЕКСТОМ
+   ========================================================================== */
+[data-bubbles-variant="outgoing"] {
+    --bubbles-background-bubble: #ffffff !important;
+    --bubbles-background-bubble-gradient-step-1: #ffffff !important;
+    --bubbles-background-bubble-gradient-step-2: #f5f5f7 !important;
+    --bubbles-background-bubble-gradient-step-3: #ededf0 !important;
+    --bubbles-background-bubble-gradient-old-step-1: #ffffff !important;
+    --bubbles-background-bubble-gradient-old-step-2: #ededf0 !important;
+
+    --bubbles-text-body: #09090b !important;
+    --bubbles-text-body-secondary: rgba(9, 9, 11, 0.65) !important;
+    --bubbles-text-author: #09090b !important;
+    --bubbles-text-time: rgba(9, 9, 11, 0.60) !important;
+    --bubbles-text-reply-name: #09090b !important;
+    --bubbles-text-reply-body: rgba(9, 9, 11, 0.70) !important;
+    --bubbles-text-forward-name: #09090b !important;
+    --bubbles-text-forward-label: rgba(9, 9, 11, 0.65) !important;
+    --bubbles-text-link: #09090b !important;
+    --bubbles-text-md-link: #09090b !important;
+    --bubbles-text-action: #09090b !important;
+
+    --bubbles-icon-read-status: #09090b !important;
+    --bubbles-icon-reply: rgba(9, 9, 11, 0.65) !important;
+    --bubbles-icon-reply-forwarded: rgba(9, 9, 11, 0.65) !important;
+    --bubbles-stroke-reply: #09090b !important;
+    --bubbles-background-surface-secondary: rgba(9, 9, 11, 0.06) !important;
+
+    --bubbles-background-reaction-inside-my: #09090b !important;
+    --bubbles-text-reaction-inside-my: #ffffff !important;
+    --bubbles-background-reaction-inside-others: rgba(9, 9, 11, 0.08) !important;
+    --bubbles-text-reaction-inside-others: #09090b !important;
+}
+
+/* ==========================================================================
+   ПОЛИРОВКА ПУЗЫРЕЙ В СТИЛЕ APPLE: МЯГКИЕ МНОГОСЛОЙНЫЕ ТЕНИ И СТЕКЛЯННЫЕ ОБВОДКИ
+   ========================================================================== */
+
+/* Входящие (черные): тонкая светлая обводка по контуру + глубокая мягкая тень.
+   Обводка сделана через inset box-shadow, чтобы не менять геометрию пузыря. */
+.message:not(.message--isOut) .bubble:not(.bubble--hideBackground) {
+    border: none !important;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 1px 1px rgba(0, 0, 0, 0.30),
+        0 6px 18px rgba(0, 0, 0, 0.38) !important;
+}
+
+/* Исходящие (белые): чистый светлый пузырь с мягкой "парящей" тенью, как в iMessage */
+.message.message--isOut .bubble:not(.bubble--hideBackground) {
+    box-shadow:
+        0 1px 1px rgba(0, 0, 0, 0.18),
+        0 8px 22px rgba(0, 0, 0, 0.30) !important;
+}
+
+/* ==========================================================================
+   ЧИСТЫЕ ССЫЛКИ С ЛОГОТИПОМ САЙТА (БЕЗ РАМОК И ПУЗЫРЕЙ)
+   ========================================================================== */
+[data-bubbles-variant="outgoing"] .text a,
+[data-bubbles-variant="outgoing"] .link.svelte-q2ybpg,
+.message.message--isOut .text a {
+    color: #09090b !important;
+}
+
+[data-bubbles-variant="incoming"] .text a,
+[data-bubbles-variant="incoming"] .link.svelte-q2ybpg {
+    color: #ffffff !important;
+}
+
+a.max-enhanced-link {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    text-decoration: underline !important;
+    text-underline-offset: 3px !important;
+    font-weight: 500 !important;
+    vertical-align: baseline !important;
+    max-width: 100% !important;
+    transition: opacity 0.15s ease !important;
+}
+
+a.max-enhanced-link:hover {
+    opacity: 0.78 !important;
+}
+
+a.max-enhanced-link .max-link-favicon {
+    width: 14px !important;
+    height: 14px !important;
+    border-radius: 3px !important;
+    flex-shrink: 0 !important;
+    object-fit: contain !important;
+    vertical-align: middle !important;
+}
+
+/* Аккуратная карточка превью сайта без двойного подчеркивания */
+.bubbleContent .wrapper.svelte-newecv,
+.bubbleContent .wrapper.svelte-newecv * {
+    text-decoration: none !important;
+}
+
+[data-bubbles-variant="outgoing"] .wrapper.svelte-newecv {
+    background: rgba(9, 9, 11, 0.05) !important;
+    border-left: 2px solid #09090b !important;
+    border-radius: 8px !important;
+    padding: 6px 8px !important;
+}
+
+[data-bubbles-variant="incoming"] .wrapper.svelte-newecv {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-left: 2px solid #e4e4e7 !important;
+    border-radius: 8px !important;
+    padding: 6px 8px !important;
+}
+
+/* ==========================================================================
+   ФОНОВЫЙ СЛОЙ (ПРОЗРАЧНЫЕ КОНТЕЙНЕРЫ + ОБОИ)
+   ========================================================================== */
+:root, body, .app {
+    --chat-ground: transparent !important;
+    --chat-background-background-step-1: transparent !important;
+    --chat-background-background-step-2: transparent !important;
+}
+
+.background,
+.background.svelte-a5rf23,
+.background.svelte-1afbb1c {
+    background: transparent !important;
+}
+
+.background .layer-base {
+    background-image: var(--custom-wallpaper) !important;
+    background-size: cover !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+    background-attachment: fixed !important;
+    opacity: 1 !important;
+}
+
+.background .layer-additional,
+.background .layer-pattern {
+    background: transparent !important;
+    opacity: 0 !important;
+}
+
+
+/* ==========================================================================
+   ПРОЗРАЧНОСТЬ ЛЕВОЙ НАВИГАЦИИ И СПИСКА ЧАТОВ
+   ========================================================================== */
+nav.navigation,
+aside.aside {
+    --background-primary: transparent !important;
+    --background-surface: transparent !important;
+    --background-secondary: rgba(255, 255, 255, 0.05) !important;
+}
+
+nav.navigation {
+    background-color: rgba(6, 6, 8, 0.78) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+}
+
+nav.navigation > .navigation {
+    background: transparent !important;
+}
+
+aside.aside {
+    background-color: rgba(9, 9, 13, 0.56) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+}
+
+aside.aside > .aside,
+aside.aside .header,
+aside.aside .content,
+aside.aside .contentOverflow,
+aside.aside .cropped,
+aside.aside .scrollable,
+aside.aside .scrollListContent {
+    background: transparent !important;
+}
+
+aside.aside .item {
+    border-radius: 12px !important;
+    transition: background-color 0.15s ease !important;
+}
+
+aside.aside .item:hover {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+button.splitter {
+    background: transparent !important;
+}
+
+button.button--primary svg.shape path {
+    fill: #1a1a21 !important;
+}
+
+button.button--primary:hover svg.shape path {
+    fill: #262630 !important;
+}
+
+/* ==========================================================================
+   ОКНО ВХОДЯЩЕГО ЗВОНКА — STRICT MONOCHROME & GLASS
+   ========================================================================== */
+@keyframes call-pulse-mono {
+    0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.22); }
+    70% { box-shadow: 0 0 0 14px rgba(255, 255, 255, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+
+[data-testid="calls:incoming-dialog"] {
+    background-color: rgba(10, 10, 14, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75) !important;
+}
+
+@supports (backdrop-filter: blur(22px)) or (-webkit-backdrop-filter: blur(22px)) {
+    [data-testid="calls:incoming-dialog"] {
+        background-color: rgba(10, 10, 14, 0.72) !important;
+        backdrop-filter: blur(22px) saturate(120%) !important;
+        -webkit-backdrop-filter: blur(22px) saturate(120%) !important;
+    }
+}
+
+[data-testid="calls:incoming-dialog"] .background {
+    opacity: 0 !important;
+    display: none !important;
+}
+
+[data-testid="calls:incoming-dialog"] [data-type="hero"] {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="calls:incoming-dialog"] [data-type="description"] {
+    display: inline-block !important;
+    margin-top: 4px !important;
+    padding: 3px 11px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    color: #d4d4d8 !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+}
+
+[data-testid="calls:incoming-dialog"] .avatar {
+    border-radius: 50% !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.35) !important;
+    animation: call-pulse-mono 2.2s infinite ease-out !important;
+}
+
+[data-testid="calls:incoming-declineBtn"] {
+    background-color: rgba(239, 68, 68, 0.14) !important;
+    border: 1px solid rgba(239, 68, 68, 0.35) !important;
+    color: #f87171 !important;
+    transition: all 0.16s ease !important;
+}
+
+[data-testid="calls:incoming-declineBtn"]:hover {
+    background-color: #ef4444 !important;
+    border-color: #ef4444 !important;
+    color: #ffffff !important;
+    transform: scale(1.05) !important;
+}
+
+[data-testid="calls:incoming-acceptBtn"] {
+    background-color: #ffffff !important;
+    border: none !important;
+    color: #09090b !important;
+    box-shadow: 0 6px 20px rgba(255, 255, 255, 0.18) !important;
+    transition: all 0.16s ease !important;
+}
+
+[data-testid="calls:incoming-acceptBtn"]:hover {
+    background-color: #e4e4e7 !important;
+    transform: scale(1.05) !important;
+}
+
+/* Прозрачность корневого контейнера чата поверх обоев */
+.container.svelte-12qhfyh,
+#app > div,
+.app,
+.main.svelte-a5rf23,
+.openedChat.svelte-1prjz03,
+.history.svelte-3850xr {
+    background: transparent !important;
+    background-color: transparent !important;
+}
+
+.background .layer-base {
+    background: transparent !important;
+    opacity: 0 !important;
+}
+
+
+/* ==========================================================================
+   КНОПКА КОПИРОВАНИЯ И СТИЛЬ ТЕРМИНАЛА ДЛЯ БЛОКОВ КОДА
+   ========================================================================== */
+.bubbleContent .max-code-wrapper {
+    position: relative !important;
+    display: block !important;
+    min-width: 170px !important;
+    padding: 32px 12px 10px 12px !important;
+    margin: 5px 0 !important;
+    border-radius: 10px !important;
+    font-family: "Cascadia Code", "JetBrains Mono", "Consolas", monospace !important;
+    font-size: 12.5px !important;
+    line-height: 1.45 !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow: hidden !important;
+}
+
+/* Верхняя декоративная плашка терминала */
+.bubbleContent .max-code-wrapper::before {
+    content: "CODE" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 24px !important;
+    padding: 0 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    font-family: "Segoe UI", system-ui, sans-serif !important;
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.8px !important;
+    pointer-events: none !important;
+}
+
+/* Цвета для черных (входящих) пузырей */
+[data-bubbles-variant="incoming"] .max-code-wrapper {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #f4f4f5 !important;
+}
+
+[data-bubbles-variant="incoming"] .max-code-wrapper::before {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: rgba(255, 255, 255, 0.45) !important;
+}
+
+/* Цвета для белых (исходящих) пузырей */
+[data-bubbles-variant="outgoing"] .max-code-wrapper {
+    background: rgba(9, 9, 11, 0.05) !important;
+    border: 1px solid rgba(9, 9, 11, 0.12) !important;
+    color: #09090b !important;
+}
+
+[data-bubbles-variant="outgoing"] .max-code-wrapper::before {
+    background: rgba(9, 9, 11, 0.05) !important;
+    border-bottom: 1px solid rgba(9, 9, 11, 0.08) !important;
+    color: rgba(9, 9, 11, 0.45) !important;
+}
+
+/* Аккуратная кнопка копирования в шапке блока */
+.bubbleContent .max-copy-code-btn {
+    position: absolute !important;
+    top: 3px !important;
+    right: 5px !important;
+    height: 18px !important;
+    padding: 0 8px !important;
+    border-radius: 5px !important;
+    font-family: "Segoe UI", system-ui, sans-serif !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    line-height: 18px !important;
+    letter-spacing: 0.2px !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    z-index: 2 !important;
+}
+
+[data-bubbles-variant="incoming"] .max-copy-code-btn {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+}
+
+[data-bubbles-variant="incoming"] .max-copy-code-btn:hover {
+    background: rgba(255, 255, 255, 0.22) !important;
+}
+
+[data-bubbles-variant="outgoing"] .max-copy-code-btn {
+    background: rgba(9, 9, 11, 0.08) !important;
+    border: 1px solid rgba(9, 9, 11, 0.14) !important;
+    color: #09090b !important;
+}
+
+[data-bubbles-variant="outgoing"] .max-copy-code-btn:hover {
+    background: rgba(9, 9, 11, 0.16) !important;
+}
+
+/* ==========================================================================
+   УНИВЕРСАЛЬНЫЙ ФИКС ГОЛОСОВЫХ И МЕДИА-КНОПОК В БЕЛЫХ (ИСХОДЯЩИХ) ПУЗЫРЯХ
+   ========================================================================== */
+[data-bubbles-variant="outgoing"] .bubbleContent {
+    --icon-themed: #09090b !important;
+    --icon-themed-contrast: #09090b !important;
+    --text-themed: #09090b !important;
+    --controls-active: #09090b !important;
+    --button-primary: #09090b !important;
+    --button-secondary: rgba(9, 9, 11, 0.08) !important;
+    --bubbles-text-body: #09090b !important;
+    --bubbles-text-body-secondary: rgba(9, 9, 11, 0.65) !important;
+}
+
+/* Перекрашиваем любые синие и белые SVG внутри исходящего пузыря в черный */
+[data-bubbles-variant="outgoing"] .bubbleContent svg,
+[data-bubbles-variant="outgoing"] .bubbleContent svg path {
+    color: #09090b !important;
+    fill: #09090b !important;
+}
+
+/* Делаем видимыми дорожку звука, время длительности и кнопку расшифровки */
+[data-bubbles-variant="outgoing"] .bubbleContent button {
+    background-color: rgba(9, 9, 11, 0.08) !important;
+    color: #09090b !important;
+}
+
+[data-bubbles-variant="outgoing"] .bubbleContent canvas {
+    filter: invert(1) contrast(1.4) !important;
+}
+
+/* Проявляем только цифры таймера (00:01) и сами палочки/точки без серого фона контейнера */
+[data-bubbles-variant="outgoing"] .bubbleContent span,
+[data-bubbles-variant="outgoing"] .bubbleContent div {
+    color: #09090b !important;
+}
+
+[data-bubbles-variant="outgoing"] .bubbleContent [class*="bar"],
+[data-bubbles-variant="outgoing"] .bubbleContent [class*="wave"] span,
+[data-bubbles-variant="outgoing"] .bubbleContent [class*="wave"] div:empty {
+    background-color: rgba(9, 9, 11, 0.45) !important;
+}
+
+/* ==========================================================================
+   ТОЧЕЧНЫЙ ФИКС ПАНЕЛИ ВВОДА, ТОНКИЙ СКРОЛЛБАР И БЕЗ ПОЛОМКИ СЕТКИ
+   ========================================================================== */
+
+/* 1. Ультратонкий монохромный скроллбар */
+* {
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent !important;
+}
+
+/* 2. Внешний контейнер ввода оставляем прозрачным, убираем лишний градиент снизу */
+.composer.svelte-17fi2hf,
+.composerContainer.svelte-nwz8cp {
+    background: transparent !important;
+    border: none !important;
+}
+
+.composerBarContainer.svelte-17fi2hf::before {
+    opacity: 0 !important;
+    display: none !important;
+}
+
+/* 3. Сама капсула поля ввода (.composerContainer .composer) — темное стекло */
+.composerContainer .composer.svelte-nwz8cp {
+    background-color: rgba(12, 12, 16, 0.72) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 8px 28px rgba(0, 0, 0, 0.55) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+}
+
+/* Кнопка прокрутки вниз (стрелочка в круге) */
+.scrollButton.svelte-17fi2hf {
+    background-color: rgba(12, 12, 16, 0.82) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        0 10px 26px rgba(0, 0, 0, 0.55) !important;
+    backdrop-filter: blur(16px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(120%) !important;
+    transition: transform 0.18s cubic-bezier(0.25, 1, 0.3, 1), background-color 0.18s ease !important;
+}
+
+.scrollButton.svelte-17fi2hf:hover {
+    background-color: rgba(20, 20, 26, 0.92) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* 4. Плавное появление сообщений без смещения верстки */
+@keyframes msg-entrance {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.995);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Пружинная анимация появления; transform не влияет на раскладку, сетка не ломается */
+.message {
+    animation: msg-entrance 0.22s cubic-bezier(0.25, 1, 0.3, 1) both !important;
+}
+
+/* ==========================================================================
+   ФИКС ПАНЕЛИ ЗАПИСИ ГОЛОСОВОГО СООБЩЕНИЯ (ТЕМНАЯ ПОЛОСКА + ЧЕТКИЙ ТАЙМЕР)
+   ========================================================================== */
+:root, body, .app {
+    --button-primary-contrast: #1f1f27 !important;
+    --icon-primary-static: #ffffff !important;
+    --states-button-primary-contrast-hover: #2c2c38 !important;
+}
+
+/* Кнопка отправки (стрелка вверх справа) — светлый круг с черной стрелкой */
+.composerContainer .button--primary svg {
+    color: #09090b !important;
+    fill: #09090b !important;
+}
+
+.composerContainer .button--primary svg.shape path {
+    fill: #ffffff !important;
+}
+
+/* Сама полоска записи ГС — темный монохром с белыми цифрами и точками */
+.composerContainer [class*="record"],
+.composerContainer [class*="audio"],
+.composerContainer [class*="voice"],
+.composerContainer [class*="pill"] {
+    background-color: #1f1f27 !important;
+    color: #ffffff !important;
+}
+
+/* ==========================================================================
+   ПОЛУПРОЗРАЧНОЕ СТЕКЛЯННОЕ МЕНЮ СКРЕПКИ И КОНТЕКСТНЫЕ МЕНЮ (.actionsMenuItem)
+   ========================================================================== */
+div:has(> .cropped > .scrollable .actionsMenuItem) {
+    background-color: rgba(12, 12, 16, 0.62) !important;
+    backdrop-filter: blur(18px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(120%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 12px 36px rgba(0, 0, 0, 0.65) !important;
+}
+
+.actionsMenuItem.svelte-151xbtg:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ==========================================================================
+   СТЕКЛЯННЫЙ ПРОФИЛЬ И ГРУППОВОЕ "ИНФО" (ТОЧНЫЕ SVELTE-КЛАССЫ БЕЗ ПЯТЕН)
+   ========================================================================== */
+
+/* 1. Главный экран профиля — чистое прозрачное стекло с размытием обоев */
+.layout.svelte-zkp0ld {
+    --background-surface: transparent !important;
+    --background-primary: transparent !important;
+    --background-secondary: rgba(255, 255, 255, 0.06) !important;
+    --background-card: rgba(255, 255, 255, 0.06) !important;
+
+    background-color: rgba(8, 8, 11, 0.45) !important;
+    backdrop-filter: blur(18px) saturate(115%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(115%) !important;
+}
+
+/* Убираем фон со всех оберток и псевдоэлемента sticky, который рисовал черный прямоугольник */
+.layout-inner.svelte-zkp0ld,
+.layout.svelte-zkp0ld .content.svelte-mrmsiz,
+.layout.svelte-zkp0ld .scrollable.svelte-mrmsiz,
+.layout.svelte-zkp0ld .cropped.svelte-mrmsiz,
+.wrapper.svelte-177pqrz,
+.header.svelte-177pqrz,
+.sticky.svelte-13fay8c::before {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Убираем серую плашку и наложение даты на вкладки при прокрутке "Медиа" */
+.month.svelte-14nbl1c {
+    position: static !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+/* Плотное матовое стекло липкой панели вкладок («Участники | Медиа | Файлы»).
+   ГЛАВНОЕ: селектор .header.svelte-13fay8c БОЛЬШЕ НЕ входит в группу карточек
+   rgba(255,255,255,0.06) ниже по коду, поэтому его больше ничто не перебивает. */
+.header.svelte-13fay8c {
+    background-color: rgba(10, 10, 14, 0.82) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+}
+.page.svelte-df046s {
+    background-color: rgba(8, 8, 11, 0.45) !important;
+    backdrop-filter: blur(18px) saturate(115%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(115%) !important;
+}
+
+/* Стеклянная шапка экрана «Настройки группового чата»: прозрачное матовое
+   стекло с размытием обоев, тонкой светлой границей и мягкой тенью */
+.page.svelte-df046s .header.svelte-nmm3le {
+    background-color: rgba(10, 10, 14, 0.42) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 8px 28px rgba(0, 0, 0, 0.35) !important;
+    backdrop-filter: blur(20px) saturate(120%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(120%) !important;
+}
+
+/* Внутренние обертки шапки — полностью прозрачные, чтобы стекло читалось чисто */
+.page.svelte-df046s .header.svelte-nmm3le > div,
+.page.svelte-df046s .header.svelte-nmm3le > div > div {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+
+/* 2. Прозрачная ТОЛЬКО самая верхняя полоса заголовка ("Инфо"), не трогая аватарку */
+.layout.svelte-zkp0ld > header {
+    background-color: rgba(8, 8, 11, 0.35) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 3. Круглые аватарки без квадратных рамок */
+.avatar.svelte-1gp4c0a,
+.avatarStoryRingMask.svelte-6ybo81 {
+    border: none !important;
+    border-radius: 50% !important;
+}
+
+/* 4. Кнопки действий (Звонок, Видео, Звук, Найти, Ещё) — чистое стекло */
+.button.svelte-stlkg5 {
+    background-color: rgba(255, 255, 255, 0.07) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 16px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+.button.svelte-stlkg5:hover {
+    background-color: rgba(255, 255, 255, 0.14) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* 5. Карточки ("Описание", "Администраторы", "Участники") и поле поиска.
+   ФИКС КОНФЛИКТА: .header.svelte-13fay8c отсюда УДАЛЕН — у липкой панели
+   вкладок собственное плотное стекло (правило выше), а не заливка 0.06. */
+.cellList.svelte-529o7t,
+.content.svelte-13fay8c {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.input.svelte-1w2hs39 {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Плавная подсветка кликабельных строк */
+.cell--clickable.svelte-1vq7g9x {
+    transition: background-color 0.15s ease !important;
+}
+
+.cell--clickable.svelte-1vq7g9x:hover {
+    background-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+/* ==========================================================================
+   МОНОХРОМНЫЕ РЕАКЦИИ НА ИСХОДЯЩИХ (БЕЛЫХ) СООБЩЕНИЯХ (УБИРАЕМ СИНИЙ)
+   ========================================================================== */
+[data-bubbles-variant="outgoing"] {
+    --bubbles-background-reaction-inside-my: #09090b !important;
+    --bubbles-background-reaction-outside-my: #09090b !important;
+    --bubbles-text-reaction-inside-my: #ffffff !important;
+    --bubbles-text-reaction-outside-my: #ffffff !important;
+
+    --bubbles-background-reaction-inside-others: rgba(9, 9, 11, 0.08) !important;
+    --bubbles-background-reaction-outside-others: rgba(9, 9, 11, 0.08) !important;
+    --bubbles-text-reaction-inside-others: #09090b !important;
+    --bubbles-text-reaction-outside-others: #09090b !important;
+}
+
+/* Если реакция сделана через SVG-иконку или общие переменные темы */
+[data-bubbles-variant="outgoing"] [class*="reaction"] {
+    --icon-themed: #09090b !important;
+    --controls-active: #09090b !important;
+}
+
+/* ==========================================================================
+   КАСТОМНЫЙ ЗАГОЛОВОК ШАПКИ (ИКОНКА ИЗ СКРИПТА + iMessage + СДВИГ СТОРИС)
+   ========================================================================== */
+aside.aside .header .info,
+aside.aside .header .titleWrapper {
+    width: auto !important;
+    max-width: none !important;
+    min-width: max-content !important;
+    overflow: visible !important;
+}
+
+#aside-header-title {
+    font-size: 0 !important;
+    line-height: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 9px !important;
+    width: max-content !important;
+    max-width: none !important;
+    overflow: visible !important;
+    white-space: nowrap !important;
+    transform: none !important;
+}
+
+/* Иконка слева (подгружается через Violentmonkey в обход CSP) */
+#aside-header-title::before {
+    content: "" !important;
+    display: block !important;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    border-radius: 7px !important;
+    background-image: var(--custom-header-icon) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    flex-shrink: 0 !important;
+}
+
+/* Текст в стиле iOS */
+#aside-header-title::after {
+    content: "iMessage" !important;
+    display: block !important;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", sans-serif !important;
+    font-size: 20px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    letter-spacing: -0.02em !important;
+    color: #ffffff !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+}
+
+/* Сдвиг свёрнутого кружка сторис правее надписи iMessage */
+aside.aside .header .storiesStack--minified {
+    --targetLeftOffset: 210px !important;
+    margin-left: calc(65px * max(0, var(--compact-view-progress, 0))) !important;
+}
+
+/* ==========================================================================
+   ФИНАЛЬНАЯ ПОЛИРОВКА: ФОКУС, ДОСТУПНОСТЬ, ПЛАВНОСТЬ (СТРОГО МОНОХРОМ)
+   ========================================================================== */
+
+/* Деликатный монохромный фокус с клавиатуры вместо системной рамки */
+:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.55) !important;
+    outline-offset: 2px !important;
+}
+
+/* Уважение к системной настройке «Уменьшить движение» */
+@media (prefers-reduced-motion: reduce) {
+    .message,
+    .scrollButton.svelte-17fi2hf,
+    .button.svelte-stlkg5,
+    aside.aside .item,
+    .avatar.svelte-1gp4c0a {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+
+}
