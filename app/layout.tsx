@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: { default: 'Поддержка', template: '%s | Поддержка' },
   description: 'Чат поддержки: обращения пользователей и ответы специалистов.',
   metadataBase: new URL('https://lyrame.vercel.app'),
-  alternates: { canonical: '/support' },
+  alternates: { canonical: '/' },
   applicationName: 'Lyrame',
   icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
 }
